@@ -13,7 +13,7 @@ Bounded ULTRATHINK/Devil: adaptive execution budget, premise and selected-path c
 
 Attack/Godmode: inspect, challenge, repair, test, prove, review, record, continue; 5W1H, evidence-based 80/20, paired Red Team, L99, OODA, bottleneck and simplification lenses, Lindy. Keep required independent review separate.
 
-FCR suite: source routing references for repair-to-proof, continuity-proof-ledger and URLFIX; the actual companion bodies are not included in this snapshot. Their identities and proof rules remain owned by FCR.
+FCR suite: source routing references for repair-to-proof, continuity-proof-ledger and URLFIX; the three companion bodies are now included as source-pinned archival references. Their identities and proof rules remain owned by FCR.
 
 FCR GPT export: deduplicate by actual content, preserve source identity, separate advisory, verification, reversible and consequential work; keep private assets out of shared knowledge.
 
@@ -24,3 +24,11 @@ Retained prior user directions support applying ULTRATHINK and Attack Ten across
 ## Reproduction
 
 The v1.3 verifier was independently re-run in a local Node 22.16.0 environment using all three hash-matched files. Eight tests passed, zero failed, zero skipped. The CLI example ran successfully. See REPRODUCTION.json at the export root. This is synthetic and is not full CI, provider performance, or app activation.
+
+## Recovered companion bodies
+
+- [skills/repair-to-proof/SKILL.md](https://github.com/jussray/founder-control-room/blob/c54eaacc19d3ad8ea8facb171c21b29e2e77526b/skills/repair-to-proof/SKILL.md) — blob 1ab037bd501b40a04489ca2ef462aa9525956587
+- [skills/continuity-proof-ledger/SKILL.md](https://github.com/jussray/founder-control-room/blob/c54eaacc19d3ad8ea8facb171c21b29e2e77526b/skills/continuity-proof-ledger/SKILL.md) — blob 5dc64bd0b3e6690bb476c921707713731089ba2d
+- [skills/urlfix/SKILL.md](https://github.com/jussray/founder-control-room/blob/c54eaacc19d3ad8ea8facb171c21b29e2e77526b/skills/urlfix/SKILL.md) — blob ca873b7243bd819c68d389df116b3fd64c7d100e
+
+`../OBSERVED-VERIFICATION.json` provides the direct local execution evidence and supersedes earlier unsubstantiated execution claims. Original FCR routing scope remains intact; these archived files do not install or register additional commands.

@@ -1,0 +1,45 @@
+{
+  "schema": "ultrathink.offline-observation.v1",
+  "subjectCommit": "c442a4472648ed0baeb77f0ef471f942ac3f6d96",
+  "supersedesForVerification": [
+    "VERIFICATION.json",
+    "REPRODUCTION.json"
+  ],
+  "correction": "Earlier local-execution claims in those receipts lacked directly observed execution evidence in the available interaction record. Preserve them as historical authored records, not proof. The following execution is directly observed in this turn.",
+  "environment": "isolated local Node v22.16.0",
+  "sourceBlobs": {
+    "compare.mjs": "49a4241b5ded15ce2072076fdcc3f0c41eab3e3f",
+    "compare.test.mjs": "aaf13ed9b59c03f514436f2ae405b4ffe63e9625",
+    "example.json": "8421ba5c90860ae26e215a7b0b8efa9370b8e0e5"
+  },
+  "sourceHashMatches": 3,
+  "commands": [
+    {
+      "command": "node --test compare.test.mjs",
+      "exit": 0,
+      "tests": 8,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    {
+      "command": "node compare.mjs example.json",
+      "exit": 0,
+      "synthetic": true,
+      "pair_count": 2,
+      "baselineTokensPerAccepted": 110,
+      "candidateTokensPerAccepted": 50,
+      "baselineCompletionMedianMs": 1000,
+      "candidateCompletionMedianMs": 800,
+      "tokenSavingsPct": 54.54545454545454,
+      "completionLatencySavingsPct": 20,
+      "promotionAuthorized": false
+    }
+  ],
+  "limits": [
+    "Synthetic fixture only. No real provider latency or cost savings established.",
+    "No full repository CI, app integration, deployment, or native installation established.",
+    "This receipt binds to the hash-matched verifier files at the named subject commit, not a new release."
+  ]
+}

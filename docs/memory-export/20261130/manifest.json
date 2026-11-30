@@ -25,7 +25,11 @@
     "fcr-framework-snapshots/skills/ultrathink-devil/SKILL.md",
     "fcr-framework-snapshots/skills/ultrathink-attack-godmode/SKILL.md",
     "fcr-framework-snapshots/skills/ultrathink-suite/README.md",
-    "fcr-framework-snapshots/docs/FCR_GPT_SKILLS_EXPORT_AND_EXECUTION.md"
+    "fcr-framework-snapshots/docs/FCR_GPT_SKILLS_EXPORT_AND_EXECUTION.md",
+    "OBSERVED-VERIFICATION.json",
+    "fcr-framework-snapshots/skills/repair-to-proof/SKILL.md",
+    "fcr-framework-snapshots/skills/continuity-proof-ledger/SKILL.md",
+    "fcr-framework-snapshots/skills/urlfix/SKILL.md"
   ],
   "sources": [
     {
@@ -143,6 +147,30 @@
       "blob": "df76c26b51bd5102eaad487daf60485338e312e6",
       "exportPath": "fcr-framework-snapshots/docs/FCR_GPT_SKILLS_EXPORT_AND_EXECUTION.md",
       "scope": "exact public source snapshot; not runtime registration"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "c54eaacc19d3ad8ea8facb171c21b29e2e77526b",
+      "path": "skills/repair-to-proof/SKILL.md",
+      "blob": "1ab037bd501b40a04489ca2ef462aa9525956587",
+      "exportPath": "fcr-framework-snapshots/skills/repair-to-proof/SKILL.md",
+      "scope": "exact public companion skill snapshot; not runtime registration"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "c54eaacc19d3ad8ea8facb171c21b29e2e77526b",
+      "path": "skills/continuity-proof-ledger/SKILL.md",
+      "blob": "5dc64bd0b3e6690bb476c921707713731089ba2d",
+      "exportPath": "fcr-framework-snapshots/skills/continuity-proof-ledger/SKILL.md",
+      "scope": "exact public companion skill snapshot; not runtime registration"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "c54eaacc19d3ad8ea8facb171c21b29e2e77526b",
+      "path": "skills/urlfix/SKILL.md",
+      "blob": "ca873b7243bd819c68d389df116b3fd64c7d100e",
+      "exportPath": "fcr-framework-snapshots/skills/urlfix/SKILL.md",
+      "scope": "exact public companion skill snapshot; not runtime registration"
     }
   ],
   "commands": [
@@ -173,15 +201,15 @@
   "appBinding": "unknown",
   "runtimeVerified": false,
   "offlineVerification": {
-    "path": "VERIFICATION.json",
-    "subjectCommit": "36999d28157edef968c10b7adae64131ea5c019c",
+    "path": "OBSERVED-VERIFICATION.json",
+    "subjectCommit": "c442a4472648ed0baeb77f0ef471f942ac3f6d96",
     "testsPassed": 8,
     "testsFailed": 0,
     "syntheticOnly": true
   },
   "offlineReproduction": {
-    "path": "REPRODUCTION.json",
-    "subjectCommit": "35e9b88a984ca53a7c6b64a90053ba2f29653022",
+    "path": "OBSERVED-VERIFICATION.json",
+    "subjectCommit": "c442a4472648ed0baeb77f0ef471f942ac3f6d96",
     "passed": 8,
     "failed": 0,
     "syntheticOnly": true
