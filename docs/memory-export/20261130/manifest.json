@@ -1,0 +1,55 @@
+{
+  "schema": "ultrathink.memory-export.v1",
+  "status": "authored-reconstruction",
+  "baseline": "de476e73754ca9616cb7ed178e1ff9c2f84416ba",
+  "authority": "existing repository instructions and acceptance record",
+  "files": [
+    "README.md",
+    "PROMPTS.md",
+    "FRAMEWORKS.md",
+    "APP-ADAPTER.md"
+  ],
+  "sources": [
+    {
+      "path": ".claude/skills/reasoning-stack/SKILL.md",
+      "blob": "7e87a6032b98dbb582d97bed6e48815f4dff5d21"
+    },
+    {
+      "path": ".claude/skills/godmode-devil-ultrathink/SKILL.md",
+      "version": "1.1.0",
+      "blob": "ef413ffff6bb0f301342064538879310dbff34e4"
+    },
+    {
+      "path": ".claude/skills/futureyou-me-v10/SKILL.md",
+      "version": "10.2.0",
+      "blob": "17afd83e2d1d645a7393a80180945a8c57fc0e92"
+    }
+  ],
+  "commands": [
+    "ULTRATHINK",
+    "/expand",
+    "/aware",
+    "/godmode",
+    "/devil",
+    "/futureyou",
+    "/intent",
+    "/handoff",
+    "/attack",
+    "/5w1h",
+    "/l99",
+    "/goalfix",
+    "/fixfast",
+    "/repair-verify-merge",
+    "/truthmode",
+    "/confess",
+    "/build",
+    "/goal"
+  ],
+  "unrecovered": [
+    "complete original prompt transcripts",
+    "Attack-20 V3 full source",
+    "token-efficiency v1.3 exact source"
+  ],
+  "appBinding": "unknown",
+  "runtimeVerified": false
+}
