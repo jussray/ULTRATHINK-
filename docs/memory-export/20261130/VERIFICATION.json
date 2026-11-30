@@ -1,0 +1,47 @@
+{
+  "schema": "ultrathink.offline-verification.v1",
+  "subjectCommit": "36999d28157edef968c10b7adae64131ea5c019c",
+  "scope": "token-efficiency-v1.3 offline comparison verifier only",
+  "execution": "local isolated Node v22.16.0",
+  "inputs": [
+    {
+      "path": "token-efficiency-v1.3/scripts/compare.mjs",
+      "gitBlob": "49a4241b5ded15ce2072076fdcc3f0c41eab3e3f"
+    },
+    {
+      "path": "token-efficiency-v1.3/scripts/compare.test.mjs",
+      "gitBlob": "aaf13ed9b59c03f514436f2ae405b4ffe63e9625"
+    },
+    {
+      "path": "token-efficiency-v1.3/scripts/example.json",
+      "gitBlob": "8421ba5c90860ae26e215a7b0b8efa9370b8e0e5"
+    }
+  ],
+  "inputBlobReadback": "all three local git hash-object outputs matched expected repository blobs (fixture hash equality checked before execution)",
+  "commands": [
+    {
+      "command": "node --test compare.test.mjs",
+      "exit": 0,
+      "tests": 8,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    {
+      "command": "node compare.mjs example.json",
+      "exit": 0,
+      "synthetic": true,
+      "pairs": 2,
+      "tokenSavingsPct": 54.54545454545454,
+      "completionLatencySavingsPct": 20,
+      "promotionAuthorized": false
+    }
+  ],
+  "limits": [
+    "Synthetic inputs only, not provider measurements.",
+    "No full repository CI, real-world latency, host adoption, or deployment verified.",
+    "Receipt is an assistant-recorded local observation, not a signed CI attestation."
+  ],
+  "nextGate": "review and authorized main integration; host binding and runtime acceptance remain separate"
+}

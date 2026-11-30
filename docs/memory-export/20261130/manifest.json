@@ -18,7 +18,8 @@
     "token-efficiency-v1.3/README.md",
     "token-efficiency-v1.2/SKILL.md",
     "token-efficiency-v1.2/references/measurement.md",
-    "token-efficiency-v1.2/README.md"
+    "token-efficiency-v1.2/README.md",
+    "VERIFICATION.json"
   ],
   "sources": [
     {
@@ -132,5 +133,12 @@
     "any additional historical v1.2 distribution artifacts (two source documents recovered)"
   ],
   "appBinding": "unknown",
-  "runtimeVerified": false
+  "runtimeVerified": false,
+  "offlineVerification": {
+    "path": "VERIFICATION.json",
+    "subjectCommit": "36999d28157edef968c10b7adae64131ea5c019c",
+    "testsPassed": 8,
+    "testsFailed": 0,
+    "syntheticOnly": true
+  }
 }
