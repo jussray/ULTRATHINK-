@@ -8,6 +8,7 @@ Scope: first-party project instructions, not account memories, personal records,
 - FRAMEWORKS.md — recovered operating chain, bounded challenge, token/latency discipline and verification.
 - APP-ADAPTER.md — portable application integration and deployment gates.
 - manifest.json — machine-readable catalog and source anchors.
+- SOURCE-RECOVERY.md — Attack-20 V3 source reference, token-efficiency lineage and historical CI accountability.
 
 ## Source provenance
 Repository baseline: de476e73754ca9616cb7ed178e1ff9c2f84416ba.
@@ -18,7 +19,7 @@ Directly observed on that baseline:
 - AGENTS.md — blob 1627143ce72263e899149d2fe2a599fde358fa03.
 - README.md describes Juss OS v3.1.1 as merge-approved export, formal canonicalization UNKNOWN.
 
-Historical context (retained prior reports, not independently reverified here): July 7, 2026 ChatGPT artifact; July 16 GitHub import; July 18 FCR synthesis; October 22 Council/Court portable engine; November 7 governed Codex export. Exact first authorship date and full original transcript UNKNOWN. Attack-20 V3 and token-efficiency v1.3 were reported in earlier work, but their exact original source bodies were not recovered. Do not label the reconstruction as those versions.
+Historical context (retained prior reports, not independently reverified here): July 7, 2026 ChatGPT artifact; July 16 GitHub import; July 18 FCR synthesis; October 22 Council/Court portable engine; November 7 governed Codex export. Exact first authorship date and full original transcript UNKNOWN. The original conversational Attack-20 V3 prompt and token-efficiency v1.3 source remain unrecovered. The FCR Attack-20 V3 policy was subsequently located and pinned in SOURCE-RECOVERY.md; its runtime status is not established. Do not label the reconstruction as those versions.
 
 A documentation discrepancy exists: AGENTS.md and the Godmode scope text describe FutureYou/Me as absent from main, while direct main readback confirms its file is present. Its presence does not establish formal acceptance or merge authority. This export does not silently change the kernel.
 

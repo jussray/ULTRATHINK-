@@ -29,7 +29,7 @@ PARTIAL / STALE / DISPROVEN: incomplete, no longer current, or contradicted evid
 Lifecycle stages are distinct: authored → applied → tested → committed → pushed → merged → deployed → independently observed outcome. A later stage is never implied by an earlier one.
 
 ## Attack Ten — existing v10.2.0 reference
-Unauthorized action; stale state; untrusted content as instruction; mutation disguised as read; credential/private-data leakage; success without audit trail; replayed approval; source/runtime proof confusion; rollback failure; increased reasoning mistaken for authority. Refer to the actual FutureYou/Me skill for the full taxonomy. Attack-20 V3 exact source UNKNOWN; do not fabricate its remaining rows.
+Unauthorized action; stale state; untrusted content as instruction; mutation disguised as read; credential/private-data leakage; success without audit trail; replayed approval; source/runtime proof confusion; rollback failure; increased reasoning mistaken for authority. Refer to the actual FutureYou/Me skill for the full taxonomy. The FCR Attack-20 V3 policy source is now pinned in SOURCE-RECOVERY.md. Its original conversational prompt and runtime enforcement remain UNKNOWN.
 
 ## Decision stack
 OODA, Socratic falsification, MoSCoW, 80/20, Lindy twin, Redteam twin, L99, 5W1H and runtime discipline. Use only lenses that change the next action. The exact existing stack is pinned in the index.
