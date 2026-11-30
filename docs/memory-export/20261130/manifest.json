@@ -15,7 +15,10 @@
     "token-efficiency-v1.3/scripts/compare.mjs",
     "token-efficiency-v1.3/scripts/compare.test.mjs",
     "token-efficiency-v1.3/scripts/example.json",
-    "token-efficiency-v1.3/README.md"
+    "token-efficiency-v1.3/README.md",
+    "token-efficiency-v1.2/SKILL.md",
+    "token-efficiency-v1.2/references/measurement.md",
+    "token-efficiency-v1.2/README.md"
   ],
   "sources": [
     {
@@ -85,6 +88,22 @@
       "blob": "8421ba5c90860ae26e215a7b0b8efa9370b8e0e5",
       "exportPath": "token-efficiency-v1.3/scripts/example.json",
       "scope": "exact unmerged candidate snapshot; runtime unverified"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "4ae03fc0ff75605a12064930dddcaa3bd7a3513c",
+      "path": ".agents/skills/control-room-token-efficient-execution/SKILL.md",
+      "blob": "8c7a573c818bfc080cd39134785f0603190e89e1",
+      "exportPath": "token-efficiency-v1.2/SKILL.md",
+      "scope": "exact v1.2 source document snapshot; runtime unverified"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "4ae03fc0ff75605a12064930dddcaa3bd7a3513c",
+      "path": ".agents/skills/control-room-token-efficient-execution/references/measurement.md",
+      "blob": "81ac2f0c97835f9eaa69abcbfe2a1d2618e29be1",
+      "exportPath": "token-efficiency-v1.2/references/measurement.md",
+      "scope": "exact v1.2 source document snapshot; runtime unverified"
     }
   ],
   "commands": [
@@ -110,7 +129,7 @@
   "unrecovered": [
     "complete original prompt transcripts",
     "Attack-20 V3 original conversational prompt",
-    "token-efficiency v1.2 exact package bytes"
+    "any additional historical v1.2 distribution artifacts (two source documents recovered)"
   ],
   "appBinding": "unknown",
   "runtimeVerified": false

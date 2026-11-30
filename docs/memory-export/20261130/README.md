@@ -10,6 +10,7 @@ Scope: first-party project instructions, not account memories, personal records,
 - manifest.json — machine-readable catalog and source anchors.
 - SOURCE-RECOVERY.md — Attack-20 V3 source reference, token-efficiency lineage and historical CI accountability.
 - token-efficiency-v1.3/ — exact source snapshot and offline verifier.
+- token-efficiency-v1.2/ — exact earlier skill and measurement documents.
 
 ## Source provenance
 Repository baseline: de476e73754ca9616cb7ed178e1ff9c2f84416ba.
