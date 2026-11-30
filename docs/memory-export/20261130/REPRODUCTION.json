@@ -1,0 +1,48 @@
+{
+  "schema": "ultrathink.offline-reproduction.v1",
+  "subjectCommit": "35e9b88a984ca53a7c6b64a90053ba2f29653022",
+  "sourceBlobs": {
+    "compare.mjs": "49a4241b5ded15ce2072076fdcc3f0c41eab3e3f",
+    "compare.test.mjs": "aaf13ed9b59c03f514436f2ae405b4ffe63e9625",
+    "example.json": "8421ba5c90860ae26e215a7b0b8efa9370b8e0e5"
+  },
+  "runtime": "Node v22.16.0",
+  "observations": [
+    {
+      "command": "git hash-object compare.mjs compare.test.mjs example.json",
+      "result": "all three hashes match exported source"
+    },
+    {
+      "command": "node --test compare.test.mjs",
+      "exit": 0,
+      "tests": 8,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    {
+      "command": "node compare.mjs example.json",
+      "exit": 0,
+      "synthetic": true,
+      "pair_count": 2,
+      "tokens_per_accepted": {
+        "baseline": 110,
+        "candidate": 50
+      },
+      "completion_median_ms": {
+        "baseline": 1000,
+        "candidate": 800
+      },
+      "first_useful_median_ms": {
+        "baseline": 400,
+        "candidate": 400
+      },
+      "promotion_authorized": false
+    }
+  ],
+  "limits": [
+    "Local synthetic execution only",
+    "No hosted CI, comparative live provider performance, or application installation verified"
+  ]
+}

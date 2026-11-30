@@ -30,3 +30,7 @@ Read AGENTS.md and the existing Juss OS kernel first. Load only the relevant spe
 
 ## Release
 Source review branch only. No new PR, merge, deployment, app installation, permission grant, or external integration implied. Roll back by reverting the reviewed export commit on its branch. Preserve prior material.
+
+## Supplementary source recovery
+
+See `fcr-framework-snapshots/README.md` for four source-pinned FCR frameworks and `REPRODUCTION.json` for the independent offline rerun. Existing skill files remain authoritative; no duplicate command ownership is introduced.

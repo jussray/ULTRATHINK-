@@ -19,7 +19,13 @@
     "token-efficiency-v1.2/SKILL.md",
     "token-efficiency-v1.2/references/measurement.md",
     "token-efficiency-v1.2/README.md",
-    "VERIFICATION.json"
+    "VERIFICATION.json",
+    "fcr-framework-snapshots/README.md",
+    "REPRODUCTION.json",
+    "fcr-framework-snapshots/skills/ultrathink-devil/SKILL.md",
+    "fcr-framework-snapshots/skills/ultrathink-attack-godmode/SKILL.md",
+    "fcr-framework-snapshots/skills/ultrathink-suite/README.md",
+    "fcr-framework-snapshots/docs/FCR_GPT_SKILLS_EXPORT_AND_EXECUTION.md"
   ],
   "sources": [
     {
@@ -105,6 +111,38 @@
       "blob": "81ac2f0c97835f9eaa69abcbfe2a1d2618e29be1",
       "exportPath": "token-efficiency-v1.2/references/measurement.md",
       "scope": "exact v1.2 source document snapshot; runtime unverified"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "c54eaacc19d3ad8ea8facb171c21b29e2e77526b",
+      "path": "skills/ultrathink-devil/SKILL.md",
+      "blob": "cc0c984751e2e7c010c62ed4c817603466448fb8",
+      "exportPath": "fcr-framework-snapshots/skills/ultrathink-devil/SKILL.md",
+      "scope": "exact public source snapshot; not runtime registration"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "c54eaacc19d3ad8ea8facb171c21b29e2e77526b",
+      "path": "skills/ultrathink-attack-godmode/SKILL.md",
+      "blob": "709a8fd9a891bcc0de23e07ec821b7f28dd84a2a",
+      "exportPath": "fcr-framework-snapshots/skills/ultrathink-attack-godmode/SKILL.md",
+      "scope": "exact public source snapshot; not runtime registration"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "c54eaacc19d3ad8ea8facb171c21b29e2e77526b",
+      "path": "skills/ultrathink-suite/README.md",
+      "blob": "455eb7e664bad1f0dc2fe7179136cf3d01b4c4d5",
+      "exportPath": "fcr-framework-snapshots/skills/ultrathink-suite/README.md",
+      "scope": "exact public source snapshot; not runtime registration"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "c54eaacc19d3ad8ea8facb171c21b29e2e77526b",
+      "path": "docs/FCR_GPT_SKILLS_EXPORT_AND_EXECUTION.md",
+      "blob": "df76c26b51bd5102eaad487daf60485338e312e6",
+      "exportPath": "fcr-framework-snapshots/docs/FCR_GPT_SKILLS_EXPORT_AND_EXECUTION.md",
+      "scope": "exact public source snapshot; not runtime registration"
     }
   ],
   "commands": [
@@ -139,6 +177,13 @@
     "subjectCommit": "36999d28157edef968c10b7adae64131ea5c019c",
     "testsPassed": 8,
     "testsFailed": 0,
+    "syntheticOnly": true
+  },
+  "offlineReproduction": {
+    "path": "REPRODUCTION.json",
+    "subjectCommit": "35e9b88a984ca53a7c6b64a90053ba2f29653022",
+    "passed": 8,
+    "failed": 0,
     "syntheticOnly": true
   }
 }
