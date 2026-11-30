@@ -18,7 +18,7 @@ Preserve its numbered coverage layers when designing authorized defensive tests:
 Use synthetic or owner-approved environments. Bind every result to the exact candidate and test scope. Unexecuted or inapplicable checks are not passes. Keep this suite distinct from FutureYou/Me Attack Ten, which is a decision and handoff taxonomy. Do not reproduce project-specific attack procedures or claim authority to probe another system.
 
 ## Token-efficient execution — retained v1.2 framework summary
-Earlier project work describes minimum sufficient context; ULTRATHINK escalation when deeper reasoning changes the result; DEVIL/GODMODE challenge and verification; compact FutureYou/Me continuity; and FCR tracking of tokens, cost, retries, quality and outcomes. Exact prior package bytes and v1.3 source are not recovered here. Use the reconstructed latency rules in FRAMEWORKS.md without assigning a historical release number to them.
+Earlier project work describes minimum sufficient context; ULTRATHINK escalation when deeper reasoning changes the result; DEVIL/GODMODE challenge and verification; compact FutureYou/Me continuity; and FCR tracking of tokens, cost, retries, quality and outcomes. Exact v1.2 package bytes remain unrecovered. The v1.3 source and its offline comparison verifier have now been recovered verbatim from the FCR PR #1216 candidate; see token-efficiency-v1.3/README.md. Use the reconstructed latency rules in FRAMEWORKS.md without assigning a historical release number to them.
 
 ## Historical CI accountability — observed framework
 Source: https://github.com/jussray/founder-control-room/blob/c54eaacc19d3ad8ea8facb171c21b29e2e77526b/docs/ci-historical-accountability.md

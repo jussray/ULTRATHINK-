@@ -9,7 +9,13 @@
     "FRAMEWORKS.md",
     "APP-ADAPTER.md",
     "SOURCE-RECOVERY.md",
-    "manifest.json"
+    "manifest.json",
+    "token-efficiency-v1.3/SKILL.md",
+    "token-efficiency-v1.3/references/measurement.md",
+    "token-efficiency-v1.3/scripts/compare.mjs",
+    "token-efficiency-v1.3/scripts/compare.test.mjs",
+    "token-efficiency-v1.3/scripts/example.json",
+    "token-efficiency-v1.3/README.md"
   ],
   "sources": [
     {
@@ -39,6 +45,46 @@
       "path": "docs/ci-historical-accountability.md",
       "blob": "7e2c4950fbb8d81a72fe90e71985baf90d2f6193",
       "scope": "observed framework"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "4a2029bca89ab8d5bc7bc8c84b08fc7e1060cb08",
+      "path": ".agents/skills/control-room-token-efficient-execution/SKILL.md",
+      "blob": "013897360695d86c465c85d47c543ace38e98a1d",
+      "exportPath": "token-efficiency-v1.3/SKILL.md",
+      "scope": "exact unmerged candidate snapshot; runtime unverified"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "4a2029bca89ab8d5bc7bc8c84b08fc7e1060cb08",
+      "path": ".agents/skills/control-room-token-efficient-execution/references/measurement.md",
+      "blob": "9d95cdde8188eaf48f910767c7bee92aa2933b4f",
+      "exportPath": "token-efficiency-v1.3/references/measurement.md",
+      "scope": "exact unmerged candidate snapshot; runtime unverified"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "4a2029bca89ab8d5bc7bc8c84b08fc7e1060cb08",
+      "path": ".agents/skills/control-room-token-efficient-execution/scripts/compare.mjs",
+      "blob": "49a4241b5ded15ce2072076fdcc3f0c41eab3e3f",
+      "exportPath": "token-efficiency-v1.3/scripts/compare.mjs",
+      "scope": "exact unmerged candidate snapshot; runtime unverified"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "4a2029bca89ab8d5bc7bc8c84b08fc7e1060cb08",
+      "path": ".agents/skills/control-room-token-efficient-execution/scripts/compare.test.mjs",
+      "blob": "aaf13ed9b59c03f514436f2ae405b4ffe63e9625",
+      "exportPath": "token-efficiency-v1.3/scripts/compare.test.mjs",
+      "scope": "exact unmerged candidate snapshot; runtime unverified"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "4a2029bca89ab8d5bc7bc8c84b08fc7e1060cb08",
+      "path": ".agents/skills/control-room-token-efficient-execution/scripts/example.json",
+      "blob": "8421ba5c90860ae26e215a7b0b8efa9370b8e0e5",
+      "exportPath": "token-efficiency-v1.3/scripts/example.json",
+      "scope": "exact unmerged candidate snapshot; runtime unverified"
     }
   ],
   "commands": [
@@ -64,8 +110,7 @@
   "unrecovered": [
     "complete original prompt transcripts",
     "Attack-20 V3 original conversational prompt",
-    "token-efficiency v1.2 exact package bytes",
-    "token-efficiency v1.3 exact source"
+    "token-efficiency v1.2 exact package bytes"
   ],
   "appBinding": "unknown",
   "runtimeVerified": false
