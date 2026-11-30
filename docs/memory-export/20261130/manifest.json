@@ -29,7 +29,11 @@
     "OBSERVED-VERIFICATION.json",
     "fcr-framework-snapshots/skills/repair-to-proof/SKILL.md",
     "fcr-framework-snapshots/skills/continuity-proof-ledger/SKILL.md",
-    "fcr-framework-snapshots/skills/urlfix/SKILL.md"
+    "fcr-framework-snapshots/skills/urlfix/SKILL.md",
+    "command-routing/README.md",
+    "LOCAL-VERIFIER-RECEIPT.json",
+    "command-routing/.ai-skills/universal-commands.md",
+    "command-routing/.ai-skills/gpts/capability-mode-router.md"
   ],
   "sources": [
     {
@@ -171,6 +175,22 @@
       "blob": "ca873b7243bd819c68d389df116b3fd64c7d100e",
       "exportPath": "fcr-framework-snapshots/skills/urlfix/SKILL.md",
       "scope": "exact public companion skill snapshot; not runtime registration"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "c54eaacc19d3ad8ea8facb171c21b29e2e77526b",
+      "path": ".ai-skills/universal-commands.md",
+      "blob": "80648ea22f15ae3b8af532545f5462068c237e31",
+      "exportPath": "command-routing/.ai-skills/universal-commands.md",
+      "scope": "exact public archive; not command activation"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "commit": "c54eaacc19d3ad8ea8facb171c21b29e2e77526b",
+      "path": ".ai-skills/gpts/capability-mode-router.md",
+      "blob": "42d7b7208da4fc0a8f75339ec2b954e4645ead5c",
+      "exportPath": "command-routing/.ai-skills/gpts/capability-mode-router.md",
+      "scope": "exact public archive; not command activation"
     }
   ],
   "commands": [
@@ -201,15 +221,15 @@
   "appBinding": "unknown",
   "runtimeVerified": false,
   "offlineVerification": {
-    "path": "OBSERVED-VERIFICATION.json",
-    "subjectCommit": "c442a4472648ed0baeb77f0ef471f942ac3f6d96",
+    "path": "LOCAL-VERIFIER-RECEIPT.json",
+    "subjectCommit": "bab82e5a11f316f4bbd8f2da2e2b8d9b7ebde6eb",
     "testsPassed": 8,
     "testsFailed": 0,
     "syntheticOnly": true
   },
   "offlineReproduction": {
-    "path": "OBSERVED-VERIFICATION.json",
-    "subjectCommit": "c442a4472648ed0baeb77f0ef471f942ac3f6d96",
+    "path": "LOCAL-VERIFIER-RECEIPT.json",
+    "subjectCommit": "bab82e5a11f316f4bbd8f2da2e2b8d9b7ebde6eb",
     "passed": 8,
     "failed": 0,
     "syntheticOnly": true
