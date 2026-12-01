@@ -553,3 +553,45 @@ test('a failed signed refresh can be retried, and missing coordination fails clo
     assert.equal((await worker.fetch(pushRequest(FIRST), { ...env, RELEASE_COORDINATOR: undefined })).status, 503);
   } finally { globalThis.fetch = original; }
 });
+
+test('publication failure cannot advance visible current or version pointers, and webhook retry commits both together', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    fixture.head = SECOND;
+    const oldPut = env.SKILL_CACHE.put.bind(env.SKILL_CACHE);
+    env.SKILL_CACHE.put = async (key, value) => {
+      if (key === 'snapshot:' + SECOND) throw new Error('injected snapshot storage failure');
+      return oldPut(key, value);
+    };
+    assert.equal((await worker.fetch(pushRequest(SECOND), env)).status, 500);
+    const current = await call(env, '/api/v1/skills');
+    assert.equal(current.json.repo_sha, FIRST);
+    assert.equal(current.response.headers.get('X-Distribution-State'), 'stale');
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, FIRST);
+    env.SKILL_CACHE.put = oldPut;
+    assert.equal((await worker.fetch(pushRequest(SECOND), env)).status, 200);
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
+    env.restartCoordinator();
+    const replay = await worker.fetch(pushRequest(SECOND), env);
+    assert.equal((await replay.json()).duplicate, true);
+  } finally { globalThis.fetch = original; }
+});
+
+test('mutable KV pointers cannot override the authoritative publication after a coordinator refresh', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    fixture.head = SECOND;
+    await refreshCurrent(env);
+    await env.SKILL_CACHE.put('snapshot:current', FIRST);
+    await env.SKILL_CACHE.put('version:juss-os:3.1.1', JSON.stringify({ repo_sha: FIRST }));
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
+    env.restartCoordinator();
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
+  } finally { globalThis.fetch = original; }
+});
