@@ -369,6 +369,65 @@ export async function refreshCurrent(env, requestedSha = null) {
   }
 }
 
+// Only the Worker service binding can reach this coordinator. All production
+// refresh triggers share one repository/branch-scoped object and serialized queue.
+export class ReleaseCoordinator {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.tail = Promise.resolve();
+  }
+
+  fetch(request) {
+    const job = this.tail.then(() => this.handle(request));
+    this.tail = job.then(() => {}, () => {});
+    return job;
+  }
+
+  async handle(request) {
+    try {
+      if (request.method !== 'POST' || new URL(request.url).pathname !== '/refresh') throw new ServiceError('not_found', 404);
+      const body = await request.json();
+      const requestedSha = body.requestedSha ?? null;
+      const fingerprint = body.fingerprint ?? null;
+      if (requestedSha !== null && !FULL_SHA.test(requestedSha)) throw new ServiceError('invalid_revision', 400);
+      if (fingerprint !== null && (!requestedSha || typeof fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(fingerprint))) throw new ServiceError('invalid_webhook_fingerprint', 400);
+      if (requestedSha) assertRevisionAllowed(this.env, requestedSha);
+      const receiptKey = fingerprint ? 'webhook:' + fingerprint : null;
+      if (receiptKey) {
+        const prior = await this.state.storage.get(receiptKey);
+        if (prior) {
+          if (prior.repo_sha !== requestedSha) throw new ServiceError('webhook_receipt_mismatch', 503);
+          return json({ duplicate: true, repo_sha: prior.repo_sha, published_skills: prior.published_skills });
+        }
+      }
+      const snapshot = await refreshCurrent(this.env, requestedSha);
+      const receipt = { repo_sha: snapshot.repo_sha, published_skills: Object.keys(snapshot.skills).length };
+      if (receiptKey) {
+        await this.state.storage.put(receiptKey, receipt);
+        return json({ duplicate: false, ...receipt });
+      }
+      return json({ snapshot });
+    } catch (error) {
+      return json({ error: error instanceof ServiceError ? error.code : 'internal_error' }, error instanceof ServiceError ? error.status : 500);
+    }
+  }
+}
+
+async function coordinateRefresh(env, requestedSha = null, fingerprint = null) {
+  if (!env.RELEASE_COORDINATOR) throw new ServiceError('missing_release_coordinator', 503);
+  const identity = normalizeGithubRepo(env.GITHUB_REPO).toLowerCase() + ':' + (env.GITHUB_REF || 'main');
+  const stub = env.RELEASE_COORDINATOR.get(env.RELEASE_COORDINATOR.idFromName(identity));
+  const response = await stub.fetch(new Request('https://release-coordinator.internal/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requestedSha, fingerprint })
+  }));
+  const result = await response.json();
+  if (!response.ok) throw new ServiceError(result.error || 'release_coordinator_failure', response.status);
+  return result;
+}
+
 async function currentSnapshot(env) {
   if (!env.SKILL_CACHE) throw new ServiceError('missing_kv_binding', 503);
   const head = await env.SKILL_CACHE.get('snapshot:current');
@@ -380,7 +439,7 @@ async function currentSnapshot(env) {
       return { snapshot: await applySnapshotAuthority(env, snapshot), stale: !!(await env.SKILL_CACHE.get('snapshot:degraded')) };
     }
   }
-  try { return { snapshot: await refreshCurrent(env), stale: false }; }
+  try { return { snapshot: (await coordinateRefresh(env)).snapshot, stale: false }; }
   catch (error) {
     console.error('distribution refresh failed', error.code || 'internal_error');
     const backupSha = await env.SKILL_CACHE.get('snapshot:last_good');
@@ -465,7 +524,12 @@ async function verifyWebhook(request, env) {
   const expected = await crypto.subtle.sign('HMAC', key, raw);
   const given = Uint8Array.from(header.slice(7).match(/.{2}/g), x => parseInt(x, 16));
   if (!compareFixedTime(expected, given)) return null;
-  try { return JSON.parse(new TextDecoder().decode(raw)); } catch { throw new ServiceError('invalid_json', 400); }
+  try {
+    const payload = JSON.parse(new TextDecoder().decode(raw));
+    const digest = await crypto.subtle.digest('SHA-256', raw);
+    const fingerprint = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, '0')).join('');
+    return { payload, fingerprint };
+  } catch { throw new ServiceError('invalid_json', 400); }
 }
 
 function withCors(response, origin, env) {
@@ -487,19 +551,20 @@ async function route(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
   await limitRequest(request, env);
   if (request.method === 'POST' && path === `${API}/webhooks/github`) {
-    const payload = await verifyWebhook(request, env);
-    if (!payload) throw new ServiceError('invalid_webhook_signature', 401);
+    const verified = await verifyWebhook(request, env);
+    if (!verified) throw new ServiceError('invalid_webhook_signature', 401);
+    const { payload, fingerprint } = verified;
     if (request.headers.get('X-GitHub-Event') !== 'push' || payload.ref !== `refs/heads/${env.GITHUB_REF || 'main'}` || payload.repository?.full_name?.toLowerCase() !== normalizeGithubRepo(env.GITHUB_REPO).toLowerCase()) return json({ ignored: true }, 202);
     if (!FULL_SHA.test(payload.after || '')) throw new ServiceError('invalid_webhook_revision', 400);
-    const snapshot = await refreshCurrent(env, payload.after);
-    return json({ refreshed: true, repo_sha: snapshot.repo_sha, published_skills: Object.keys(snapshot.skills).length });
+    const result = await coordinateRefresh(env, payload.after, fingerprint);
+    return json({ refreshed: !result.duplicate, duplicate: result.duplicate, repo_sha: result.repo_sha, published_skills: result.published_skills });
   }
   assertCredentialScopes(env);
   if (request.method === 'POST' && path === `${API}/invalidate`) {
     if (!await authenticate(request, env, true)) throw new ServiceError('unauthorized', 401);
     const body = await parseJsonBody(request);
     if (!FULL_SHA.test(body?.repo_sha || '')) throw new ServiceError('invalid_revision', 400);
-    const snapshot = await refreshCurrent(env, body.repo_sha);
+    const { snapshot } = await coordinateRefresh(env, body.repo_sha);
     return json({ refreshed: true, repo_sha: snapshot.repo_sha, published_skills: Object.keys(snapshot.skills).length });
   }
   // Dedicated, optional server-to-server read capability for FCR. It is not a
@@ -587,7 +652,7 @@ export default {
     }
   },
   async scheduled(_event, env) {
-    try { await refreshCurrent(env); }
+    try { await coordinateRefresh(env); }
     catch (error) { console.error('distribution scheduled refresh failed', error.code || 'internal_error'); }
   }
 };
