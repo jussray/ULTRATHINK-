@@ -30,9 +30,11 @@ All endpoints require auth except OPTIONS preflight (which exposes no data) and 
 
 A failed source refresh retains the last-known-good source revision, and `GET` responses include `X-Distribution-State: stale`. No rejected revision becomes current. Invalid skills are not served. The service logs diagnostic error codes, not response bodies or credentials.
 
-## Deployment prerequisites (not yet configured)
+Current contract validation fails closed on a degraded snapshot: `POST /api/v1/validate` returns HTTP 503 with `valid: false`, `stale: true`, the served repository SHA, and `X-Distribution-State: stale`. A request for an obsolete revision returns HTTP 409 without marking an otherwise healthy current snapshot degraded. This does not establish webhook delivery deduplication or strong cross-location consistency.
 
-1. Allocate a Cloudflare KV namespace, replace `REPLACE_WITH_EXISTING_OR_NEW_KV_NAMESPACE_ID` in `wrangler.jsonc`, and confirm a unique rate-limit namespace ID. No real account/namespace is assumed.
+## Deployment prerequisites and verification gates
+
+1. Confirm the configured KV and rate-limit namespace bindings against the authorized target environment. Configuration alone does not establish a deployed binding.
 2. Add **Worker secrets** using your organization's approved secure process: `GITHUB_TOKEN` (fine-grained, read-only contents, scoped to the authoritative repo), `COUNCIL_API_TOKENS_JSON` (JSON object mapping council client IDs to unique 24+ character service tokens), `ADMIN_API_TOKEN` (separate), and `GITHUB_WEBHOOK_SECRET` (separate). Never commit values or put them in build artifacts.
 3. Optionally configure `ALLOWED_ORIGINS` (comma-separated exact HTTPS browser origins). Model-to-server clients normally do not need CORS. **Never embed council bearer tokens in browser-side JavaScript.**
    - Optional FCR inventory-only integration: provide a separate provider-held `FCR_DISTRIBUTION_CLIENT_TOKEN` (minimum 24 characters, no whitespace) on **this** Worker and the identical value under `FCR_DISTRIBUTION_READ_TOKEN` on the canonical FCR Worker. This distinct credential authorizes only `GET /api/v1/skills`; it never grants access to skill bodies, acceptance, validation, invalidation, or webhooks. **Do not change, export, or replace `COUNCIL_API_TOKENS_JSON`**. The names are declarations only; secure provisioning and authenticated production proof remain separate gates. No URL- or caller-supplied token may be persisted to public source.
