@@ -492,3 +492,26 @@ test('a founder signature binds every non-acceptance reference and is rechecked 
     assert.equal((await call(newEnv, '/api/v1/acceptance')).json.kernel.status, 'draft');
   } finally { globalThis.fetch = original; }
 });
+
+test('package revocation follows identical content across revisions and denies cached historical reads', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    fixture.head = SECOND;
+    await refreshCurrent(env);
+    const digest = createHash('sha256').update(JSON.stringify({ skill_md: truthmode, references: {} })).digest('hex');
+    env.REVOKED_PACKAGE_SHA256_JSON = JSON.stringify([digest]);
+    for (const path of ['/api/v1/skills', '/api/v1/acceptance', '/api/v1/skills/truthmode/latest', '/api/v1/skills/truthmode/version/1', '/api/v1/skills/juss-os/sha/' + FIRST, '/api/v1/skills/truthmode/sha/' + SECOND]) {
+      const result = await call(env, path);
+      assert.equal(result.response.status, 410, path);
+      assert.equal(result.json.error, 'package_revoked');
+      assert.equal(result.json.body, undefined);
+    }
+    await assert.rejects(refreshCurrent(env), /package_revoked/);
+    env.REVOKED_PACKAGE_SHA256_JSON = '["bad"]';
+    const bad = await call(env, '/api/v1/skills');
+    assert.equal(bad.response.status, 503);
+    assert.equal(bad.json.error, 'invalid_package_revocation_configuration');
+  } finally { globalThis.fetch = original; }
+});
