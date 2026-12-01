@@ -515,3 +515,35 @@ test('package revocation follows identical content across revisions and denies c
     assert.equal(bad.json.error, 'invalid_package_revocation_configuration');
   } finally { globalThis.fetch = original; }
 });
+
+test('duplicate signed webhooks do not refresh again, including concurrent delivery and coordinator restart', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  let reads = 0;
+  const fetchFixture = gitFetchFor(fixture);
+  globalThis.fetch = async (...args) => { reads++; return fetchFixture(...args); };
+  try {
+    const responses = await Promise.all([worker.fetch(pushRequest(FIRST), env), worker.fetch(pushRequest(FIRST), env)]);
+    const results = await Promise.all(responses.map(r => r.json()));
+    assert.equal(results.filter(r => r.refreshed === true).length, 1);
+    assert.equal(results.filter(r => r.duplicate === true).length, 1);
+    const count = reads;
+    env.restartCoordinator?.();
+    const repeated = await worker.fetch(pushRequest(FIRST), env);
+    assert.equal(repeated.status, 200);
+    assert.equal((await repeated.json()).duplicate, true);
+    assert.equal(reads, count);
+  } finally { globalThis.fetch = original; }
+});
+
+test('a failed signed refresh can be retried, and missing coordination fails closed', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    fixture.head = SECOND;
+    const first = await worker.fetch(pushRequest(FIRST), env);
+    assert.equal(first.status, 409);
+    fixture.head = FIRST;
+    assert.equal((await worker.fetch(pushRequest(FIRST), env)).status, 200);
+    assert.equal((await worker.fetch(pushRequest(FIRST), { ...env, RELEASE_COORDINATOR: undefined })).status, 503);
+  } finally { globalThis.fetch = original; }
+});
