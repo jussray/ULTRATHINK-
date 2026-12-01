@@ -158,6 +158,22 @@ function assertRevisionAllowed(env, repoSha) {
   if (revoked.includes(repoSha)) throw new ServiceError('revision_revoked', 410);
 }
 
+async function assertPackagePolicy(env, snapshot) {
+  let revoked;
+  try { revoked = JSON.parse(env.REVOKED_PACKAGE_SHA256_JSON ?? '[]'); }
+  catch { throw new ServiceError('invalid_package_revocation_configuration', 503); }
+  if (!Array.isArray(revoked) || revoked.length > 10000 || !revoked.every(value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value))) {
+    throw new ServiceError('invalid_package_revocation_configuration', 503);
+  }
+  if (!revoked.length) return;
+  const blocked = new Set(revoked);
+  for (const skill of Object.values(snapshot.skills)) {
+    const refs = Object.fromEntries(Object.keys(skill.body.references).filter(name => name !== 'acceptance.md').sort().map(name => [name, skill.body.references[name]]));
+    const digest = await sha256(JSON.stringify({ skill_md: skill.body.skill_md, references: refs }));
+    if (blocked.has(digest)) throw new ServiceError('package_revoked', 410);
+  }
+}
+
 async function verifyFounderAuthority(env, skill, repo) {
   // The public verification key is controlled outside the source repository.
   // Missing, malformed or mismatched authority can never promote a kernel.
@@ -194,6 +210,7 @@ async function applyFounderSkill(env, skill, repo) {
 
 async function applySnapshotAuthority(env, snapshot) {
   assertRevisionAllowed(env, snapshot.repo_sha);
+  await assertPackagePolicy(env, snapshot);
   const kernel = snapshot.skills['juss-os'];
   await applyFounderSkill(env, kernel, snapshot.repo);
   const text = kernel.body.references['acceptance.md'];
@@ -519,15 +536,17 @@ async function route(request, env) {
       repoSha = lookup.repo_sha;
     }
     assertRevisionAllowed(env, repoSha);
-    let skill = await env.SKILL_CACHE.get(`skill:${name}:${repoSha}`, 'json');
-    if (!skill && mode === 'sha') {
-      const snapshot = await assembleSnapshot(env, repoSha);
+    let snapshot = await env.SKILL_CACHE.get(`snapshot:${repoSha}`, 'json');
+    if (!snapshot && mode === 'sha') {
+      snapshot = await assembleSnapshot(env, repoSha);
       await storeSnapshot(env, snapshot, false);
-      skill = snapshot.skills[name];
     }
+    if (!snapshot) throw new ServiceError('snapshot_unavailable', 503);
+    if (snapshot.repo_sha !== repoSha) throw new ServiceError('invalid_cached_revision', 503);
+    await applySnapshotAuthority(env, snapshot);
+    const skill = snapshot.skills[name];
     if (!skill) throw new ServiceError('skill_not_found', 404);
     if (skill.repo_sha !== repoSha) throw new ServiceError('invalid_cached_revision', 503);
-    await applyFounderSkill(env, skill, normalizeGithubRepo(env.GITHUB_REPO));
     return json({ ...skill, pinned: true });
   }
   if (request.method === 'POST' && path === `${API}/validate`) {
