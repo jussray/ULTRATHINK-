@@ -287,7 +287,10 @@ export async function refreshCurrent(env, requestedSha = null) {
     if (env.SKILL_CACHE.delete) await env.SKILL_CACHE.delete('snapshot:degraded');
     return fresh;
   } catch (error) {
-    if (env.SKILL_CACHE) await env.SKILL_CACHE.put('snapshot:degraded', JSON.stringify({ code: error.code || 'internal_error', at: new Date().toISOString() }));
+    // A caller requesting an obsolete revision is not a failed source validation.
+    if (env.SKILL_CACHE && error.code !== 'repository_head_mismatch') {
+      await env.SKILL_CACHE.put('snapshot:degraded', JSON.stringify({ code: error.code || 'internal_error', at: new Date().toISOString() }));
+    }
     throw error;
   }
 }
@@ -454,7 +457,12 @@ async function route(request, env) {
   if (request.method === 'POST' && path === `${API}/validate`) {
     const body = await parseJsonBody(request);
     if (!body || typeof body.skill_name !== 'string' || !SKILL_NAME.test(body.skill_name)) throw new ServiceError('invalid_skill_identity', 400);
-    const { snapshot } = await currentSnapshot(env);
+    const { snapshot, stale } = await currentSnapshot(env);
+    if (stale) {
+      return json({ valid: false, stale: true, skill: body.skill_name, repo_sha: snapshot.repo_sha, kernel_status: snapshot.acceptance.kernel.status, checks: [{ check: 'snapshot_freshness', result: 'fail' }] }, 503, {
+        headers: { 'X-Distribution-State': 'stale', 'X-Served-Repo-SHA': snapshot.repo_sha }
+      });
+    }
     const skill = snapshot.skills[body.skill_name];
     if (!skill) throw new ServiceError('skill_not_found', 404);
     const checks = [];
@@ -467,7 +475,7 @@ async function route(request, env) {
     }
     if (body.kernel_binding_required) compare('kernel_boundary_contract', skill.name !== 'juss-os' && skill.validation.checks.some(x => x.name === 'law_binding_exists' && x.result === 'pass'));
     if (body.skill_name === 'juss-af-skills-pack') compare('no_generic_ultrathink', !skill.triggers.some(t => t.toLowerCase() === '/ultrathink'));
-    return json({ valid: checks.every(c => c.result === 'pass'), skill: skill.name, repo_sha: snapshot.repo_sha, kernel_status: snapshot.acceptance.kernel.status, checks });
+    return json({ valid: checks.every(c => c.result === 'pass'), stale: false, skill: skill.name, repo_sha: snapshot.repo_sha, kernel_status: snapshot.acceptance.kernel.status, checks }, 200, { headers: { 'X-Distribution-State': 'current' } });
   }
   throw new ServiceError('not_found', 404);
 }
