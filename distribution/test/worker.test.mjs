@@ -51,6 +51,7 @@ class KV {
   async get(key, type) { const v = this.records.get(key); return v === undefined ? null : type === 'json' ? JSON.parse(v) : v; }
   async put(key, value) { this.records.set(key, value); }
   async delete(key) { this.records.delete(key); }
+  async list({ prefix }) { return { keys: [...this.records.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }; }
 }
 
 function makeFixture() {
@@ -103,7 +104,18 @@ function makeEnv() {
     COUNCIL_API_TOKENS_JSON: JSON.stringify({ chatgpt: TOKEN }), ADMIN_API_TOKEN: ADMIN,
     GITHUB_WEBHOOK_SECRET: WEBHOOK, RATE_LIMITER: { async limit() { return { success: true }; } }, ALLOWED_ORIGINS: 'https://council.example.test' };
   const receipts = new Map();
-  const state = { storage: { async get(k) { return receipts.get(k); }, async put(k, v) { receipts.set(k, structuredClone(v)); } } };
+  const state = { storage: {
+    async get(k) { return structuredClone(receipts.get(k)); },
+    async put(k, v) { receipts.set(k, structuredClone(v)); },
+    async transaction(callback) {
+      const staged = new Map(receipts);
+      const result = await callback({ async put(k, v) { staged.set(k, structuredClone(v)); } });
+      if (env.failPublicationTransaction) throw new Error('injected transaction failure');
+      receipts.clear();
+      for (const [k, v] of staged) receipts.set(k, v);
+      return result;
+    }
+  } };
   let coordinator = new ReleaseCoordinator(state, env);
   env.RELEASE_COORDINATOR = { idFromName(name) { return name; }, get() { return { fetch(request) { return coordinator.fetch(request); } }; } };
   env.restartCoordinator = () => { coordinator = new ReleaseCoordinator(state, env); };
@@ -282,7 +294,7 @@ test('a bad new source cannot be published; clients see explicit stale marker', 
     const result = await call(env, '/api/v1/skills');
     assert.equal(result.response.headers.get('X-Distribution-State'), 'stale');
     assert.equal(result.json.repo_sha, FIRST);
-    assert.equal((await env.SKILL_CACHE.get('snapshot:current')), FIRST);
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, FIRST);
   } finally { globalThis.fetch = original; }
 });
 
@@ -313,13 +325,13 @@ test('reading an older pinned SHA does not roll the active version pointer backw
     fixture.head = SECOND;
     signFounderFixture(fixture, env);
     await refreshCurrent(env);
-    assert.equal((await env.SKILL_CACHE.get('version:juss-os:3.1.1', 'json')).repo_sha, SECOND);
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
     await env.SKILL_CACHE.delete(`snapshot:${FIRST}`); // Force a historical immutable refetch.
     const pinned = await call(env, `/api/v1/skills/juss-os/sha/${FIRST}`);
     assert.equal(pinned.response.status, 200);
     assert.equal(pinned.json.repo_sha, FIRST);
-    assert.equal((await env.SKILL_CACHE.get('version:juss-os:3.1.1', 'json')).repo_sha, SECOND);
-    assert.equal((await env.SKILL_CACHE.get('snapshot:current')), SECOND);
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
   } finally { globalThis.fetch = original; }
 });
 
@@ -593,5 +605,25 @@ test('mutable KV pointers cannot override the authoritative publication after a 
     assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
     env.restartCoordinator();
     assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
+  } finally { globalThis.fetch = original; }
+});
+
+test('an aborted publication transaction leaves current, version and receipt uncommitted', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    fixture.head = SECOND;
+    env.failPublicationTransaction = true;
+    assert.equal((await worker.fetch(pushRequest(SECOND), env)).status, 500);
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, FIRST);
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, FIRST);
+    env.failPublicationTransaction = false;
+    env.restartCoordinator();
+    const retry = await worker.fetch(pushRequest(SECOND), env);
+    assert.equal(retry.status, 200);
+    assert.equal((await retry.json()).duplicate, false);
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
   } finally { globalThis.fetch = original; }
 });
