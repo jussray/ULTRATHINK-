@@ -428,10 +428,10 @@ export class ReleaseCoordinator {
       const receipt = { repo_sha: snapshot.repo_sha, published_skills: Object.keys(snapshot.skills).length };
       // No external I/O in the transaction. A crash cannot commit the current
       // pointer without the matching versions and successful delivery receipt.
-      await storage.transaction(async txn => {
-        for (const [key, value] of updates) await txn.put(key, value);
-        await txn.put(RELEASE_STATE, { repo_sha: snapshot.repo_sha, degraded: false });
-        if (receiptKey) await txn.put(receiptKey, receipt);
+      storage.transactionSync(() => {
+        for (const [key, value] of updates) storage.kv.put(key, value);
+        storage.kv.put(RELEASE_STATE, { repo_sha: snapshot.repo_sha, degraded: false });
+        if (receiptKey) storage.kv.put(receiptKey, receipt);
       });
       return receiptKey ? { duplicate: false, ...receipt } : { snapshot };
     } catch (error) {
