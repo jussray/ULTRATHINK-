@@ -4,8 +4,8 @@ import worker from '../src/worker.mjs';
 
 const SHA = 'f'.repeat(40);
 const body = { repo: 'jussray/ULTRATHINK-', repo_sha: SHA, service_version: '1.0.0',
-  skills: { 'juss-os': { name: 'juss-os', version: '3.1.1', sha: SHA, source_sha: 'a'.repeat(40), status: 'draft', canonical_by: null,
-    body: { skill_md: '---\nname: juss-os\n---', references: { 'os.md': 'local fixture' } }, validation: { passed: true, checks: [] }, triggers: [], fetched_at: '2026-11-17T00:00:00Z' } },
+  skills: { 'juss-os': { name: 'juss-os', version: '3.1.1', sha: SHA, repo_sha: SHA, source_sha: 'a'.repeat(40), status: 'draft', canonical_by: null,
+    body: { skill_md: '---\nname: juss-os\n---', references: { 'os.md': 'local fixture', 'acceptance.md': 'Local test fixture; no founder acceptance.' } }, validation: { passed: true, checks: [] }, triggers: [], fetched_at: '2026-11-17T00:00:00Z' } },
   acceptance: { kernel: { name: 'juss-os', version: '3.1.1', sha: SHA, status: 'draft', merge_approved: true, founder_accepted: false, founder_accepted_at: null, canonical_by: null } } };
 const db = new Map([['snapshot:current', SHA], ['snapshot:last_good', SHA], [`snapshot:${SHA}`, JSON.stringify(body)], [`skill:juss-os:${SHA}`, JSON.stringify(body.skills['juss-os'])], ['version:juss-os:3.1.1', JSON.stringify({ repo_sha: SHA })]]);
 const env = { GITHUB_REPO: 'jussray/ULTRATHINK-', GITHUB_REF: 'main', COUNCIL_API_TOKENS_JSON: JSON.stringify({ local: 'local-council-token-at-least-24-characters' }),
