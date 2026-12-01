@@ -46,5 +46,21 @@
     "issues": {
       "enabled": true
     }
-  }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "RELEASE_COORDINATOR",
+        "class_name": "ReleaseCoordinator"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "release-coordinator-v1",
+      "new_sqlite_classes": [
+        "ReleaseCoordinator"
+      ]
+    }
+  ]
 }
