@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
-import worker, { parseFrontmatter, validateSkill, refreshCurrent, normalizeGithubRepo } from '../src/worker.mjs';
+import { createHmac, generateKeyPairSync, sign, createHash } from 'node:crypto';
+import worker, { parseFrontmatter, validateSkill, refreshCurrent, normalizeGithubRepo, ReleaseCoordinator } from '../src/worker.mjs';
 
 const FIRST = 'f'.repeat(40);
 const SECOND = 'e'.repeat(40);
@@ -51,6 +51,7 @@ class KV {
   async get(key, type) { const v = this.records.get(key); return v === undefined ? null : type === 'json' ? JSON.parse(v) : v; }
   async put(key, value) { this.records.set(key, value); }
   async delete(key) { this.records.delete(key); }
+  async list({ prefix }) { return { keys: [...this.records.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }; }
 }
 
 function makeFixture() {
@@ -67,6 +68,18 @@ function makeFixture() {
   return { files, head: FIRST, originalAcceptance };
 }
 
+function signFounderFixture(fixture, env) {
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  env.FOUNDER_ACCEPTANCE_PUBLIC_JWK = JSON.stringify(publicKey.export({ format: 'jwk' }));
+  const refs = Object.fromEntries(refNames.filter(name => name !== 'acceptance.md').sort().map(name => [name, fixture.files.get('.claude/skills/juss-os/references/' + name).content]));
+  const packageDigest = createHash('sha256').update(JSON.stringify({ skill_md: fixture.files.get('.claude/skills/juss-os/SKILL.md').content, references: refs })).digest('hex');
+  const timestamp = '2026-11-17T12:00:00Z';
+  const message = JSON.stringify(['juss-founder-acceptance-v1', 'jussray/ultrathink-', 'juss-os', '3.1.1', KERNEL_BLOB, packageDigest, timestamp]);
+  const signature = sign('sha256', Buffer.from(message), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+  const file = fixture.files.get('.claude/skills/juss-os/references/acceptance.md');
+  file.content += '\nFounder-Canonicalized: ' + timestamp + ' | v3.1.1 @ ' + KERNEL_BLOB + '\nFounder-Signature: ' + signature;
+  file.sha = 'd'.repeat(40);
+}
 function gitFetchFor(fixture) {
   return async function (input) {
     const url = new URL(String(input));
@@ -87,9 +100,31 @@ function gitFetchFor(fixture) {
 }
 
 function makeEnv() {
-  return { SKILL_CACHE: new KV(), GITHUB_REPO: 'jussray/ULTRATHINK-', GITHUB_REF: 'main', GITHUB_TOKEN: 'SECRET_GITHUB_AUTH',
+  const env = { SKILL_CACHE: new KV(), GITHUB_REPO: 'jussray/ULTRATHINK-', GITHUB_REF: 'main', GITHUB_TOKEN: 'SECRET_GITHUB_AUTH',
     COUNCIL_API_TOKENS_JSON: JSON.stringify({ chatgpt: TOKEN }), ADMIN_API_TOKEN: ADMIN,
     GITHUB_WEBHOOK_SECRET: WEBHOOK, RATE_LIMITER: { async limit() { return { success: true }; } }, ALLOWED_ORIGINS: 'https://council.example.test' };
+  const receipts = new Map();
+  const state = { storage: {
+    async get(k) { return structuredClone(receipts.get(k)); },
+    async put(k, v) { receipts.set(k, structuredClone(v)); },
+    kv: { put(k, v) { receipts.set(k, structuredClone(v)); } },
+    transactionSync(callback) {
+      const before = new Map(receipts);
+      try {
+        const result = callback();
+        if (env.failPublicationTransaction) throw new Error('injected transaction failure');
+        return result;
+      } catch (error) {
+        receipts.clear();
+        for (const [k, v] of before) receipts.set(k, v);
+        throw error;
+      }
+    }
+  } };
+  let coordinator = new ReleaseCoordinator(state, env);
+  env.RELEASE_COORDINATOR = { idFromName(name) { return name; }, get() { return { fetch(request) { return coordinator.fetch(request); } }; } };
+  env.restartCoordinator = () => { coordinator = new ReleaseCoordinator(state, env); };
+  return env;
 }
 function req(path, { method = 'GET', token = TOKEN, body, headers = {} } = {}) {
   return new Request(`https://distribution.juss.dev${path}`, { method, headers: {
@@ -128,8 +163,8 @@ test('version and founder acceptance are independent of merge approval', () => {
   assert.equal(skill.status, 'draft');
   assert.equal(skill.canonical_by, null);
   const accepted = validateSkill('juss-os', kernel, refs, KERNEL_BLOB, `${originalAcceptance}\nFounder-Canonicalized: 2026-11-17T12:00:00Z | v3.1.1 @ ${KERNEL_BLOB}`);
-  assert.equal(accepted.status, 'canonical');
-  assert.equal(accepted.canonical_by, '2026-11-17T12:00:00Z');
+  assert.equal(accepted.status, 'draft');
+  assert.equal(accepted.canonical_by, null);
   const unrelated = validateSkill('juss-os', kernel, refs, KERNEL_BLOB, `${originalAcceptance}\nFounder-Canonicalized: 2026-11-17T12:00:00Z | v3.1.1 @ ${'b'.repeat(40)}`);
   assert.equal(unrelated.status, 'draft');
 });
@@ -232,15 +267,13 @@ test('dedicated FCR inventory token is read-only and never substitutes for counc
   }
 });
 
-test('signed webhook can canonicalize only the matching immutable SKILL blob while preserving historical SHA', async () => {
+test('signed founder package can canonicalize through a verified webhook while preserving historical SHA', async () => {
   const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch; globalThis.fetch = gitFetchFor(fixture);
   try {
     await refreshCurrent(env);
     let denied = await worker.fetch(pushRequest(SECOND, { tamper: true }), env);
     assert.equal(denied.status, 401);
-    const acceptanceFile = fixture.files.get('.claude/skills/juss-os/references/acceptance.md');
-    acceptanceFile.content += `\nFounder-Canonicalized: 2026-11-17T12:00:00Z | v3.1.1 @ ${KERNEL_BLOB}`;
-    acceptanceFile.sha = 'd'.repeat(40);
+    signFounderFixture(fixture, env);
     fixture.head = SECOND;
     const accepted = await worker.fetch(pushRequest(SECOND), env);
     assert.equal(accepted.status, 200);
@@ -266,7 +299,7 @@ test('a bad new source cannot be published; clients see explicit stale marker', 
     const result = await call(env, '/api/v1/skills');
     assert.equal(result.response.headers.get('X-Distribution-State'), 'stale');
     assert.equal(result.json.repo_sha, FIRST);
-    assert.equal((await env.SKILL_CACHE.get('snapshot:current')), FIRST);
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, FIRST);
   } finally { globalThis.fetch = original; }
 });
 
@@ -295,17 +328,15 @@ test('reading an older pinned SHA does not roll the active version pointer backw
   try {
     await refreshCurrent(env);
     fixture.head = SECOND;
-    const acceptanceFile = fixture.files.get('.claude/skills/juss-os/references/acceptance.md');
-    acceptanceFile.content += `\nFounder-Canonicalized: 2026-11-17T12:00:00Z | v3.1.1 @ ${KERNEL_BLOB}`;
-    acceptanceFile.sha = 'd'.repeat(40);
+    signFounderFixture(fixture, env);
     await refreshCurrent(env);
-    assert.equal((await env.SKILL_CACHE.get('version:juss-os:3.1.1', 'json')).repo_sha, SECOND);
-    await env.SKILL_CACHE.delete(`skill:juss-os:${FIRST}`); // Force a historical immutable refetch.
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
+    await env.SKILL_CACHE.delete(`snapshot:${FIRST}`); // Force a historical immutable refetch.
     const pinned = await call(env, `/api/v1/skills/juss-os/sha/${FIRST}`);
     assert.equal(pinned.response.status, 200);
     assert.equal(pinned.json.repo_sha, FIRST);
-    assert.equal((await env.SKILL_CACHE.get('version:juss-os:3.1.1', 'json')).repo_sha, SECOND);
-    assert.equal((await env.SKILL_CACHE.get('snapshot:current')), SECOND);
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
   } finally { globalThis.fetch = original; }
 });
 
@@ -359,4 +390,245 @@ test('full GitHub URL binding handles matching signed webhook without exposing U
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('validation does not certify a stale last-known-good snapshot as current', async () => {
+  const fixture = makeFixture();
+  const env = makeEnv();
+  const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    fixture.files.get('.claude/skills/juss-os/SKILL.md').content = kernel.replace('name: juss-os', 'name: another-os');
+    fixture.files.get('.claude/skills/juss-os/SKILL.md').sha = 'c'.repeat(40);
+    fixture.head = SECOND;
+    assert.equal((await worker.fetch(pushRequest(SECOND), env)).status, 422);
+    const result = await call(env, '/api/v1/validate', {
+      method: 'POST', body: { skill_name: 'juss-os', expected_status: 'draft' }
+    });
+    assert.equal(result.response.status, 503);
+    assert.equal(result.response.headers.get('X-Distribution-State'), 'stale');
+    assert.equal(result.json.valid, false);
+    assert.equal(result.json.stale, true);
+    assert.equal(result.json.repo_sha, FIRST);
+  } finally { globalThis.fetch = original; }
+});
+
+test('outdated refresh requests do not mark a validated current snapshot degraded', async () => {
+  const fixture = makeFixture();
+  const env = makeEnv();
+  const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    fixture.head = SECOND;
+    await refreshCurrent(env);
+    assert.equal((await worker.fetch(pushRequest(FIRST), env)).status, 409);
+    const admin = await call(env, '/api/v1/invalidate', {
+      method: 'POST', token: ADMIN, body: { repo_sha: FIRST }
+    });
+    assert.equal(admin.response.status, 409);
+    const current = await call(env, '/api/v1/skills');
+    assert.equal(current.response.headers.get('X-Distribution-State'), 'current');
+    assert.equal(current.json.repo_sha, SECOND);
+    const validation = await call(env, '/api/v1/validate', {
+      method: 'POST', body: { skill_name: 'juss-os', expected_status: 'draft' }
+    });
+    assert.equal(validation.response.status, 200);
+    assert.equal(validation.json.valid, true);
+  } finally { globalThis.fetch = original; }
+});
+
+test('unsigned repository text cannot authorize a canonical kernel on the serving path', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    fixture.files.get('.claude/skills/juss-os/references/acceptance.md').content += '\nFounder-Canonicalized: 2026-11-17T12:00:00Z | v3.1.1 @ ' + KERNEL_BLOB;
+    await refreshCurrent(env);
+    const result = await call(env, '/api/v1/acceptance');
+    assert.equal(result.response.status, 200);
+    assert.equal(result.json.kernel.status, 'draft');
+    assert.equal(result.json.kernel.founder_accepted, false);
+  } finally { globalThis.fetch = original; }
+});
+
+test('revoked repository revisions cannot be served through current, version, or pinned paths', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    env.REVOKED_REPO_SHAS_JSON = JSON.stringify([FIRST]);
+    for (const path of ['/api/v1/skills', '/api/v1/acceptance', '/api/v1/skills/juss-os/latest', '/api/v1/skills/juss-os/version/3.1.1', '/api/v1/skills/juss-os/sha/' + FIRST]) {
+      const result = await call(env, path);
+      assert.equal(result.response.status, 410, path);
+      assert.equal(result.json.error, 'revision_revoked');
+      assert.equal(result.json.body, undefined);
+    }
+    const validated = await call(env, '/api/v1/validate', { method: 'POST', body: { skill_name: 'juss-os' } });
+    assert.equal(validated.response.status, 410);
+    assert.equal(validated.json.valid, undefined);
+    await assert.rejects(refreshCurrent(env), /revision_revoked/);
+  } finally { globalThis.fetch = original; }
+});
+
+test('malformed revocation policy fails closed instead of serving cached content', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    env.REVOKED_REPO_SHAS_JSON = '["invalid-sha"]';
+    const result = await call(env, '/api/v1/skills/juss-os/latest');
+    assert.equal(result.response.status, 503);
+    assert.equal(result.json.error, 'invalid_revocation_configuration');
+  } finally { globalThis.fetch = original; }
+});
+
+test('FCR credential cannot accidentally become a full council or admin credential', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    env.FCR_DISTRIBUTION_CLIENT_TOKEN = TOKEN;
+    const result = await call(env, '/api/v1/skills/juss-os/latest');
+    assert.equal(result.response.status, 503);
+    assert.equal(result.json.error, 'credential_scope_collision');
+    env.FCR_DISTRIBUTION_CLIENT_TOKEN = ADMIN;
+    const admin = await call(env, '/api/v1/invalidate', { method: 'POST', token: ADMIN, body: { repo_sha: FIRST } });
+    assert.equal(admin.response.status, 503);
+    assert.equal(admin.json.error, 'credential_scope_collision');
+  } finally { globalThis.fetch = original; }
+});
+
+test('a founder signature binds every non-acceptance reference and is rechecked for cached reads', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    signFounderFixture(fixture, env);
+    await refreshCurrent(env);
+    assert.equal((await call(env, '/api/v1/acceptance')).json.kernel.status, 'canonical');
+    env.FOUNDER_ACCEPTANCE_PUBLIC_JWK = JSON.stringify(generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ format: 'jwk' }));
+    assert.equal((await call(env, '/api/v1/acceptance')).json.kernel.status, 'draft');
+    assert.equal((await call(env, '/api/v1/skills/juss-os/sha/' + FIRST)).json.status, 'draft');
+    const changed = makeFixture(); const newEnv = makeEnv();
+    signFounderFixture(changed, newEnv);
+    changed.files.get('.claude/skills/juss-os/references/os.md').content += '\nChanged reference.';
+    globalThis.fetch = gitFetchFor(changed);
+    await refreshCurrent(newEnv);
+    assert.equal((await call(newEnv, '/api/v1/acceptance')).json.kernel.status, 'draft');
+  } finally { globalThis.fetch = original; }
+});
+
+test('package revocation follows identical content across revisions and denies cached historical reads', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    fixture.head = SECOND;
+    await refreshCurrent(env);
+    const digest = createHash('sha256').update(JSON.stringify({ skill_md: truthmode, references: {} })).digest('hex');
+    env.REVOKED_PACKAGE_SHA256_JSON = JSON.stringify([digest]);
+    for (const path of ['/api/v1/skills', '/api/v1/acceptance', '/api/v1/skills/truthmode/latest', '/api/v1/skills/truthmode/version/1', '/api/v1/skills/juss-os/sha/' + FIRST, '/api/v1/skills/truthmode/sha/' + SECOND]) {
+      const result = await call(env, path);
+      assert.equal(result.response.status, 410, path);
+      assert.equal(result.json.error, 'package_revoked');
+      assert.equal(result.json.body, undefined);
+    }
+    await assert.rejects(refreshCurrent(env), /package_revoked/);
+    env.REVOKED_PACKAGE_SHA256_JSON = '["bad"]';
+    const bad = await call(env, '/api/v1/skills');
+    assert.equal(bad.response.status, 503);
+    assert.equal(bad.json.error, 'invalid_package_revocation_configuration');
+  } finally { globalThis.fetch = original; }
+});
+
+test('duplicate signed webhooks do not refresh again, including concurrent delivery and coordinator restart', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  let reads = 0;
+  const fetchFixture = gitFetchFor(fixture);
+  globalThis.fetch = async (...args) => { reads++; return fetchFixture(...args); };
+  try {
+    const responses = await Promise.all([worker.fetch(pushRequest(FIRST), env), worker.fetch(pushRequest(FIRST), env)]);
+    const results = await Promise.all(responses.map(r => r.json()));
+    assert.equal(results.filter(r => r.refreshed === true).length, 1);
+    assert.equal(results.filter(r => r.duplicate === true).length, 1);
+    const count = reads;
+    env.restartCoordinator?.();
+    const repeated = await worker.fetch(pushRequest(FIRST), env);
+    assert.equal(repeated.status, 200);
+    assert.equal((await repeated.json()).duplicate, true);
+    assert.equal(reads, count);
+  } finally { globalThis.fetch = original; }
+});
+
+test('a failed signed refresh can be retried, and missing coordination fails closed', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    fixture.head = SECOND;
+    const first = await worker.fetch(pushRequest(FIRST), env);
+    assert.equal(first.status, 409);
+    fixture.head = FIRST;
+    assert.equal((await worker.fetch(pushRequest(FIRST), env)).status, 200);
+    assert.equal((await worker.fetch(pushRequest(FIRST), { ...env, RELEASE_COORDINATOR: undefined })).status, 503);
+  } finally { globalThis.fetch = original; }
+});
+
+test('publication failure cannot advance visible current or version pointers, and webhook retry commits both together', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    fixture.head = SECOND;
+    const oldPut = env.SKILL_CACHE.put.bind(env.SKILL_CACHE);
+    env.SKILL_CACHE.put = async (key, value) => {
+      if (key === 'snapshot:' + SECOND) throw new Error('injected snapshot storage failure');
+      return oldPut(key, value);
+    };
+    assert.equal((await worker.fetch(pushRequest(SECOND), env)).status, 500);
+    const current = await call(env, '/api/v1/skills');
+    assert.equal(current.json.repo_sha, FIRST);
+    assert.equal(current.response.headers.get('X-Distribution-State'), 'stale');
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, FIRST);
+    env.SKILL_CACHE.put = oldPut;
+    assert.equal((await worker.fetch(pushRequest(SECOND), env)).status, 200);
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
+    env.restartCoordinator();
+    const replay = await worker.fetch(pushRequest(SECOND), env);
+    assert.equal((await replay.json()).duplicate, true);
+  } finally { globalThis.fetch = original; }
+});
+
+test('mutable KV pointers cannot override the authoritative publication after a coordinator refresh', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    fixture.head = SECOND;
+    await refreshCurrent(env);
+    await env.SKILL_CACHE.put('snapshot:current', FIRST);
+    await env.SKILL_CACHE.put('version:juss-os:3.1.1', JSON.stringify({ repo_sha: FIRST }));
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
+    env.restartCoordinator();
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
+  } finally { globalThis.fetch = original; }
+});
+
+test('an aborted publication transaction leaves current, version and receipt uncommitted', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    fixture.head = SECOND;
+    env.failPublicationTransaction = true;
+    assert.equal((await worker.fetch(pushRequest(SECOND), env)).status, 500);
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, FIRST);
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, FIRST);
+    env.failPublicationTransaction = false;
+    env.restartCoordinator();
+    const retry = await worker.fetch(pushRequest(SECOND), env);
+    assert.equal(retry.status, 200);
+    assert.equal((await retry.json()).duplicate, false);
+    assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
+    assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
+  } finally { globalThis.fetch = original; }
 });
