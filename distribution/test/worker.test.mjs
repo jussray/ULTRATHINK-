@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, generateKeyPairSync, sign, createHash } from 'node:crypto';
-import worker, { parseFrontmatter, validateSkill, refreshCurrent, normalizeGithubRepo } from '../src/worker.mjs';
+import worker, { parseFrontmatter, validateSkill, refreshCurrent, normalizeGithubRepo, ReleaseCoordinator } from '../src/worker.mjs';
 
 const FIRST = 'f'.repeat(40);
 const SECOND = 'e'.repeat(40);
@@ -99,9 +99,15 @@ function gitFetchFor(fixture) {
 }
 
 function makeEnv() {
-  return { SKILL_CACHE: new KV(), GITHUB_REPO: 'jussray/ULTRATHINK-', GITHUB_REF: 'main', GITHUB_TOKEN: 'SECRET_GITHUB_AUTH',
+  const env = { SKILL_CACHE: new KV(), GITHUB_REPO: 'jussray/ULTRATHINK-', GITHUB_REF: 'main', GITHUB_TOKEN: 'SECRET_GITHUB_AUTH',
     COUNCIL_API_TOKENS_JSON: JSON.stringify({ chatgpt: TOKEN }), ADMIN_API_TOKEN: ADMIN,
     GITHUB_WEBHOOK_SECRET: WEBHOOK, RATE_LIMITER: { async limit() { return { success: true }; } }, ALLOWED_ORIGINS: 'https://council.example.test' };
+  const receipts = new Map();
+  const state = { storage: { async get(k) { return receipts.get(k); }, async put(k, v) { receipts.set(k, structuredClone(v)); } } };
+  let coordinator = new ReleaseCoordinator(state, env);
+  env.RELEASE_COORDINATOR = { idFromName(name) { return name; }, get() { return { fetch(request) { return coordinator.fetch(request); } }; } };
+  env.restartCoordinator = () => { coordinator = new ReleaseCoordinator(state, env); };
+  return env;
 }
 function req(path, { method = 'GET', token = TOKEN, body, headers = {} } = {}) {
   return new Request(`https://distribution.juss.dev${path}`, { method, headers: {
@@ -308,7 +314,7 @@ test('reading an older pinned SHA does not roll the active version pointer backw
     signFounderFixture(fixture, env);
     await refreshCurrent(env);
     assert.equal((await env.SKILL_CACHE.get('version:juss-os:3.1.1', 'json')).repo_sha, SECOND);
-    await env.SKILL_CACHE.delete(`skill:juss-os:${FIRST}`); // Force a historical immutable refetch.
+    await env.SKILL_CACHE.delete(`snapshot:${FIRST}`); // Force a historical immutable refetch.
     const pinned = await call(env, `/api/v1/skills/juss-os/sha/${FIRST}`);
     assert.equal(pinned.response.status, 200);
     assert.equal(pinned.json.repo_sha, FIRST);
