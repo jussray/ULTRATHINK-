@@ -32,6 +32,8 @@ test('distribution Worker source config preserves repository and observability c
   assert.equal(config.name, 'juss-distribution');
   assert.equal(config.vars.GITHUB_REPO, 'https://github.com/jussray/ULTRATHINK-');
   assert.equal(config.vars.GITHUB_REF, 'main');
+  assert.deepEqual(config.durable_objects.bindings, [{ name: 'RELEASE_COORDINATOR', class_name: 'ReleaseCoordinator' }]);
+  assert.deepEqual(config.migrations, [{ tag: 'release-coordinator-v1', new_sqlite_classes: ['ReleaseCoordinator'] }]);
   assert.deepEqual(config.observability, {
     enabled: true,
     redact_query_string: true,
