@@ -406,3 +406,62 @@ test('outdated refresh requests do not mark a validated current snapshot degrade
     assert.equal(validation.json.valid, true);
   } finally { globalThis.fetch = original; }
 });
+
+test('unsigned repository text cannot authorize a canonical kernel on the serving path', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    fixture.files.get('.claude/skills/juss-os/references/acceptance.md').content += '\nFounder-Canonicalized: 2026-11-17T12:00:00Z | v3.1.1 @ ' + KERNEL_BLOB;
+    await refreshCurrent(env);
+    const result = await call(env, '/api/v1/acceptance');
+    assert.equal(result.response.status, 200);
+    assert.equal(result.json.kernel.status, 'draft');
+    assert.equal(result.json.kernel.founder_accepted, false);
+  } finally { globalThis.fetch = original; }
+});
+
+test('revoked repository revisions cannot be served through current, version, or pinned paths', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    env.REVOKED_REPO_SHAS_JSON = JSON.stringify([FIRST]);
+    for (const path of ['/api/v1/skills', '/api/v1/acceptance', '/api/v1/skills/juss-os/latest', '/api/v1/skills/juss-os/version/3.1.1', '/api/v1/skills/juss-os/sha/' + FIRST]) {
+      const result = await call(env, path);
+      assert.equal(result.response.status, 410, path);
+      assert.equal(result.json.error, 'revision_revoked');
+      assert.equal(result.json.body, undefined);
+    }
+    const validated = await call(env, '/api/v1/validate', { method: 'POST', body: { skill_name: 'juss-os' } });
+    assert.equal(validated.response.status, 410);
+    assert.equal(validated.json.valid, undefined);
+    await assert.rejects(refreshCurrent(env), /revision_revoked/);
+  } finally { globalThis.fetch = original; }
+});
+
+test('malformed revocation policy fails closed instead of serving cached content', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    env.REVOKED_REPO_SHAS_JSON = '["invalid-sha"]';
+    const result = await call(env, '/api/v1/skills/juss-os/latest');
+    assert.equal(result.response.status, 503);
+    assert.equal(result.json.error, 'invalid_revocation_configuration');
+  } finally { globalThis.fetch = original; }
+});
+
+test('FCR credential cannot accidentally become a full council or admin credential', async () => {
+  const fixture = makeFixture(); const env = makeEnv(); const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    env.FCR_DISTRIBUTION_CLIENT_TOKEN = TOKEN;
+    const result = await call(env, '/api/v1/skills/juss-os/latest');
+    assert.equal(result.response.status, 503);
+    assert.equal(result.json.error, 'credential_scope_collision');
+    env.FCR_DISTRIBUTION_CLIENT_TOKEN = ADMIN;
+    const admin = await call(env, '/api/v1/invalidate', { method: 'POST', token: ADMIN, body: { repo_sha: FIRST } });
+    assert.equal(admin.response.status, 503);
+    assert.equal(admin.json.error, 'credential_scope_collision');
+  } finally { globalThis.fetch = original; }
+});
