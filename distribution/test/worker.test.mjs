@@ -107,13 +107,18 @@ function makeEnv() {
   const state = { storage: {
     async get(k) { return structuredClone(receipts.get(k)); },
     async put(k, v) { receipts.set(k, structuredClone(v)); },
-    async transaction(callback) {
-      const staged = new Map(receipts);
-      const result = await callback({ async put(k, v) { staged.set(k, structuredClone(v)); } });
-      if (env.failPublicationTransaction) throw new Error('injected transaction failure');
-      receipts.clear();
-      for (const [k, v] of staged) receipts.set(k, v);
-      return result;
+    kv: { put(k, v) { receipts.set(k, structuredClone(v)); } },
+    transactionSync(callback) {
+      const before = new Map(receipts);
+      try {
+        const result = callback();
+        if (env.failPublicationTransaction) throw new Error('injected transaction failure');
+        return result;
+      } catch (error) {
+        receipts.clear();
+        for (const [k, v] of before) receipts.set(k, v);
+        throw error;
+      }
     }
   } };
   let coordinator = new ReleaseCoordinator(state, env);
