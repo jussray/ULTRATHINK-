@@ -328,49 +328,61 @@ export async function assembleSnapshot(env, ref = null) {
   return applySnapshotAuthority(env, { repo: normalizeGithubRepo(env.GITHUB_REPO), repo_sha: repoSha, service_version: VERSION, skills, quarantined });
 }
 
-async function storeSnapshot(env, snapshot, setCurrent = false) {
+
+async function storeSnapshot(env, snapshot) {
   if (!env.SKILL_CACHE) throw new ServiceError('missing_kv_binding', 503);
   const { repo_sha: repoSha, skills } = snapshot;
   assertRevisionAllowed(env, repoSha);
-  // Historical SHA lookups must never mutate the live version-to-commit mapping.
-  // Preflight mutable version mappings before publishing a new current snapshot.
-  if (setCurrent) {
-    for (const skill of Object.values(skills)) {
-      const previous = await env.SKILL_CACHE.get(`version:${skill.name}:${skill.version}`, 'json');
-      if (previous && previous.package_sha256 !== skill.package_sha256) throw new ServiceError('version_requires_bump', 409, { skill: skill.name });
-    }
-  }
   await env.SKILL_CACHE.put(`snapshot:${repoSha}`, JSON.stringify(snapshot));
   for (const skill of Object.values(skills)) {
     await env.SKILL_CACHE.put(`skill:${skill.name}:${repoSha}`, JSON.stringify(skill));
   }
-  if (setCurrent) {
-    for (const skill of Object.values(skills)) {
-      await env.SKILL_CACHE.put(`version:${skill.name}:${skill.version}`, JSON.stringify({ repo_sha: repoSha, package_sha256: skill.package_sha256 }));
-    }
-    await env.SKILL_CACHE.put('snapshot:current', repoSha);
-    await env.SKILL_CACHE.put('snapshot:last_good', repoSha);
-  }
 }
 
-export async function refreshCurrent(env, requestedSha = null) {
-  try {
-    const fresh = await assembleSnapshot(env);
-    if (requestedSha && fresh.repo_sha !== requestedSha) throw new ServiceError('repository_head_mismatch', 409);
-    await storeSnapshot(env, fresh, true);
-    if (env.SKILL_CACHE.delete) await env.SKILL_CACHE.delete('snapshot:degraded');
-    return fresh;
-  } catch (error) {
-    // A caller requesting an obsolete revision is not a failed source validation.
-    if (env.SKILL_CACHE && error.code !== 'repository_head_mismatch') {
-      await env.SKILL_CACHE.put('snapshot:degraded', JSON.stringify({ code: error.code || 'internal_error', at: new Date().toISOString() }));
-    }
-    throw error;
+// The immutable snapshot cache may lag across locations. Never substitute a
+// different revision: recover the exact GitHub revision or return an error.
+async function loadSnapshot(env, repoSha) {
+  assertRevisionAllowed(env, repoSha);
+  if (!env.SKILL_CACHE) throw new ServiceError('missing_kv_binding', 503);
+  let snapshot = await env.SKILL_CACHE.get(`snapshot:${repoSha}`, 'json');
+  if (!snapshot) {
+    snapshot = await assembleSnapshot(env, repoSha);
+    await storeSnapshot(env, snapshot);
   }
+  if (snapshot.repo_sha !== repoSha) throw new ServiceError('invalid_cached_revision', 503);
+  return applySnapshotAuthority(env, snapshot);
 }
 
-// Only the Worker service binding can reach this coordinator. All production
-// refresh triggers share one repository/branch-scoped object and serialized queue.
+const RELEASE_STATE = 'release:state';
+const VERSION_PREFIX = 'version:';
+
+// Import legacy version mappings once, before any authoritative publication.
+// Existing mutable KV pointers are not consulted after this migration.
+async function legacyVersions(env) {
+  if (!env.SKILL_CACHE?.list) throw new ServiceError('legacy_version_listing_unavailable', 503);
+  const entries = new Map();
+  let cursor;
+  do {
+    const page = await env.SKILL_CACHE.list({ prefix: VERSION_PREFIX, ...(cursor ? { cursor } : {}) });
+    for (const { name } of page.keys) {
+      if (!/^version:[a-z0-9-]+:\d+(?:\.\d+){0,3}$/.test(name)) throw new ServiceError('invalid_legacy_version_key', 503);
+      const value = await env.SKILL_CACHE.get(name, 'json');
+      if (!value || !FULL_SHA.test(value.repo_sha || '') || !/^[0-9a-f]{64}$/.test(value.package_sha256 || '')) {
+        throw new ServiceError('invalid_legacy_version_mapping', 503);
+      }
+      entries.set(name, value);
+      if (entries.size > 10000) throw new ServiceError('legacy_version_limit', 503);
+    }
+    if (page.list_complete) break;
+    if (!page.cursor || page.cursor === cursor) throw new ServiceError('legacy_version_listing_incomplete', 503);
+    cursor = page.cursor;
+  } while (true);
+  return entries;
+}
+
+// Only the Worker service binding can reach this coordinator. The authoritative
+// current pointer, version index, degraded state and webhook receipt are stored
+// transactionally in one repository/branch-scoped SQLite-backed object.
 export class ReleaseCoordinator {
   constructor(state, env) {
     this.state = state;
@@ -384,70 +396,107 @@ export class ReleaseCoordinator {
     return job;
   }
 
+  async publish(requestedSha, fingerprint) {
+    const storage = this.state.storage;
+    const state = await storage.get(RELEASE_STATE);
+    const receiptKey = fingerprint ? 'webhook:' + fingerprint : null;
+    if (requestedSha) assertRevisionAllowed(this.env, requestedSha);
+    if (receiptKey) {
+      const prior = await storage.get(receiptKey);
+      if (prior) {
+        if (prior.repo_sha !== requestedSha) throw new ServiceError('webhook_receipt_mismatch', 503);
+        return { duplicate: true, ...prior };
+      }
+    }
+    try {
+      const snapshot = await assembleSnapshot(this.env);
+      if (requestedSha && snapshot.repo_sha !== requestedSha) throw new ServiceError('repository_head_mismatch', 409);
+      const imported = state ? new Map() : await legacyVersions(this.env);
+      const updates = new Map(imported);
+      for (const skill of Object.values(snapshot.skills)) {
+        const key = `version:${skill.name}:${skill.version}`;
+        const previous = state ? await storage.get(key) : imported.get(key);
+        if (previous && previous.package_sha256 !== skill.package_sha256) {
+          throw new ServiceError('version_requires_bump', 409, { skill: skill.name });
+        }
+        updates.set(key, { repo_sha: snapshot.repo_sha, package_sha256: skill.package_sha256 });
+      }
+      // Cache immutable data before committing any visible release metadata.
+      await storeSnapshot(this.env, snapshot);
+      const head = await github(this.env, `commits/${this.env.GITHUB_REF || 'main'}`);
+      if (head.sha !== snapshot.repo_sha) throw new ServiceError('repository_head_mismatch', 409);
+      const receipt = { repo_sha: snapshot.repo_sha, published_skills: Object.keys(snapshot.skills).length };
+      // No external I/O in the transaction. A crash cannot commit the current
+      // pointer without the matching versions and successful delivery receipt.
+      await storage.transaction(async txn => {
+        for (const [key, value] of updates) await txn.put(key, value);
+        await txn.put(RELEASE_STATE, { repo_sha: snapshot.repo_sha, degraded: false });
+        if (receiptKey) await txn.put(receiptKey, receipt);
+      });
+      return receiptKey ? { duplicate: false, ...receipt } : { snapshot };
+    } catch (error) {
+      if (state && error.code !== 'repository_head_mismatch') {
+        await storage.put(RELEASE_STATE, { ...state, degraded: true });
+      }
+      throw error;
+    }
+  }
+
   async handle(request) {
     try {
-      if (request.method !== 'POST' || new URL(request.url).pathname !== '/refresh') throw new ServiceError('not_found', 404);
+      const path = new URL(request.url).pathname;
+      if (request.method !== 'POST') throw new ServiceError('not_found', 404);
       const body = await request.json();
+      if (path === '/current') {
+        const state = await this.state.storage.get(RELEASE_STATE);
+        if (!state) return json({ snapshot: (await this.publish(null, null)).snapshot, stale: false });
+        return json({ snapshot: await loadSnapshot(this.env, state.repo_sha), stale: state.degraded });
+      }
+      if (path === '/version') {
+        if (!SKILL_NAME.test(body.name || '') || !/^\d+(?:\.\d+){0,3}$/.test(body.version || '')) throw new ServiceError('invalid_version', 400);
+        if (!await this.state.storage.get(RELEASE_STATE)) await this.publish(null, null);
+        const lookup = await this.state.storage.get(`version:${body.name}:${body.version}`);
+        if (!lookup) throw new ServiceError('skill_version_not_found', 404);
+        const snapshot = await loadSnapshot(this.env, lookup.repo_sha);
+        const skill = snapshot.skills[body.name];
+        if (!skill || skill.version !== body.version || skill.package_sha256 !== lookup.package_sha256) throw new ServiceError('invalid_version_mapping', 503);
+        return json({ snapshot });
+      }
+      if (path !== '/refresh') throw new ServiceError('not_found', 404);
       const requestedSha = body.requestedSha ?? null;
       const fingerprint = body.fingerprint ?? null;
-      if (requestedSha !== null && !FULL_SHA.test(requestedSha)) throw new ServiceError('invalid_revision', 400);
+      if (requestedSha !== null && (typeof requestedSha !== 'string' || !FULL_SHA.test(requestedSha))) throw new ServiceError('invalid_revision', 400);
       if (fingerprint !== null && (!requestedSha || typeof fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(fingerprint))) throw new ServiceError('invalid_webhook_fingerprint', 400);
-      if (requestedSha) assertRevisionAllowed(this.env, requestedSha);
-      const receiptKey = fingerprint ? 'webhook:' + fingerprint : null;
-      if (receiptKey) {
-        const prior = await this.state.storage.get(receiptKey);
-        if (prior) {
-          if (prior.repo_sha !== requestedSha) throw new ServiceError('webhook_receipt_mismatch', 503);
-          return json({ duplicate: true, repo_sha: prior.repo_sha, published_skills: prior.published_skills });
-        }
-      }
-      const snapshot = await refreshCurrent(this.env, requestedSha);
-      const receipt = { repo_sha: snapshot.repo_sha, published_skills: Object.keys(snapshot.skills).length };
-      if (receiptKey) {
-        await this.state.storage.put(receiptKey, receipt);
-        return json({ duplicate: false, ...receipt });
-      }
-      return json({ snapshot });
+      return json(await this.publish(requestedSha, fingerprint));
     } catch (error) {
       return json({ error: error instanceof ServiceError ? error.code : 'internal_error' }, error instanceof ServiceError ? error.status : 500);
     }
   }
 }
 
-async function coordinateRefresh(env, requestedSha = null, fingerprint = null) {
+async function coordinatorRequest(env, path, body) {
   if (!env.RELEASE_COORDINATOR) throw new ServiceError('missing_release_coordinator', 503);
   const identity = normalizeGithubRepo(env.GITHUB_REPO).toLowerCase() + ':' + (env.GITHUB_REF || 'main');
   const stub = env.RELEASE_COORDINATOR.get(env.RELEASE_COORDINATOR.idFromName(identity));
-  const response = await stub.fetch(new Request('https://release-coordinator.internal/refresh', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ requestedSha, fingerprint })
+  const response = await stub.fetch(new Request('https://release-coordinator.internal' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   }));
   const result = await response.json();
   if (!response.ok) throw new ServiceError(result.error || 'release_coordinator_failure', response.status);
   return result;
 }
 
+async function coordinateRefresh(env, requestedSha = null, fingerprint = null) {
+  return coordinatorRequest(env, '/refresh', { requestedSha, fingerprint });
+}
+
+export async function refreshCurrent(env, requestedSha = null) {
+  return (await coordinateRefresh(env, requestedSha)).snapshot;
+}
+
 async function currentSnapshot(env) {
-  if (!env.SKILL_CACHE) throw new ServiceError('missing_kv_binding', 503);
-  const head = await env.SKILL_CACHE.get('snapshot:current');
-  if (head) {
-    assertRevisionAllowed(env, head);
-    const snapshot = await env.SKILL_CACHE.get(`snapshot:${head}`, 'json');
-    if (snapshot) {
-      if (snapshot.repo_sha !== head) throw new ServiceError('invalid_cached_revision', 503);
-      return { snapshot: await applySnapshotAuthority(env, snapshot), stale: !!(await env.SKILL_CACHE.get('snapshot:degraded')) };
-    }
-  }
-  try { return { snapshot: (await coordinateRefresh(env)).snapshot, stale: false }; }
-  catch (error) {
-    console.error('distribution refresh failed', error.code || 'internal_error');
-    const backupSha = await env.SKILL_CACHE.get('snapshot:last_good');
-    const backup = backupSha && await env.SKILL_CACHE.get(`snapshot:${backupSha}`, 'json');
-    if (!backup) throw error;
-    if (backup.repo_sha !== backupSha) throw new ServiceError('invalid_cached_revision', 503);
-    return { snapshot: await applySnapshotAuthority(env, backup), stale: true };
-  }
+  const { snapshot, stale } = await coordinatorRequest(env, '/current', {});
+  return { snapshot: await applySnapshotAuthority(env, snapshot), stale };
 }
 
 function skillList(snapshot) {
@@ -592,26 +641,18 @@ async function route(request, env) {
   if (request.method === 'GET' && pinned) {
     const [, name, mode, selector] = pinned;
     if (!SKILL_NAME.test(name)) throw new ServiceError('invalid_skill_identity', 400);
-    let repoSha = selector;
-    if (mode === 'sha' && !FULL_SHA.test(repoSha)) throw new ServiceError('invalid_revision', 400);
-    if (mode === 'version') {
+    let snapshot;
+    if (mode === 'sha') {
+      if (!FULL_SHA.test(selector)) throw new ServiceError('invalid_revision', 400);
+      snapshot = await loadSnapshot(env, selector);
+    } else {
       if (!/^\d+(?:\.\d+){0,3}$/.test(selector)) throw new ServiceError('invalid_version', 400);
-      const lookup = await env.SKILL_CACHE.get(`version:${name}:${selector}`, 'json');
-      if (!lookup) throw new ServiceError('skill_version_not_found', 404);
-      repoSha = lookup.repo_sha;
+      ({ snapshot } = await coordinatorRequest(env, '/version', { name, version: selector }));
+      await applySnapshotAuthority(env, snapshot);
     }
-    assertRevisionAllowed(env, repoSha);
-    let snapshot = await env.SKILL_CACHE.get(`snapshot:${repoSha}`, 'json');
-    if (!snapshot && mode === 'sha') {
-      snapshot = await assembleSnapshot(env, repoSha);
-      await storeSnapshot(env, snapshot, false);
-    }
-    if (!snapshot) throw new ServiceError('snapshot_unavailable', 503);
-    if (snapshot.repo_sha !== repoSha) throw new ServiceError('invalid_cached_revision', 503);
-    await applySnapshotAuthority(env, snapshot);
     const skill = snapshot.skills[name];
     if (!skill) throw new ServiceError('skill_not_found', 404);
-    if (skill.repo_sha !== repoSha) throw new ServiceError('invalid_cached_revision', 503);
+    if (skill.repo_sha !== snapshot.repo_sha) throw new ServiceError('invalid_cached_revision', 503);
     return json({ ...skill, pinned: true });
   }
   if (request.method === 'POST' && path === `${API}/validate`) {
