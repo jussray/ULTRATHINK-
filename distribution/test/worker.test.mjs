@@ -360,3 +360,49 @@ test('full GitHub URL binding handles matching signed webhook without exposing U
     globalThis.fetch = original;
   }
 });
+
+test('validation does not certify a stale last-known-good snapshot as current', async () => {
+  const fixture = makeFixture();
+  const env = makeEnv();
+  const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    fixture.files.get('.claude/skills/juss-os/SKILL.md').content = kernel.replace('name: juss-os', 'name: another-os');
+    fixture.files.get('.claude/skills/juss-os/SKILL.md').sha = 'c'.repeat(40);
+    fixture.head = SECOND;
+    assert.equal((await worker.fetch(pushRequest(SECOND), env)).status, 422);
+    const result = await call(env, '/api/v1/validate', {
+      method: 'POST', body: { skill_name: 'juss-os', expected_status: 'draft' }
+    });
+    assert.equal(result.response.status, 503);
+    assert.equal(result.response.headers.get('X-Distribution-State'), 'stale');
+    assert.equal(result.json.valid, false);
+    assert.equal(result.json.stale, true);
+    assert.equal(result.json.repo_sha, FIRST);
+  } finally { globalThis.fetch = original; }
+});
+
+test('outdated refresh requests do not mark a validated current snapshot degraded', async () => {
+  const fixture = makeFixture();
+  const env = makeEnv();
+  const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    fixture.head = SECOND;
+    await refreshCurrent(env);
+    assert.equal((await worker.fetch(pushRequest(FIRST), env)).status, 409);
+    const admin = await call(env, '/api/v1/invalidate', {
+      method: 'POST', token: ADMIN, body: { repo_sha: FIRST }
+    });
+    assert.equal(admin.response.status, 409);
+    const current = await call(env, '/api/v1/skills');
+    assert.equal(current.response.headers.get('X-Distribution-State'), 'current');
+    assert.equal(current.json.repo_sha, SECOND);
+    const validation = await call(env, '/api/v1/validate', {
+      method: 'POST', body: { skill_name: 'juss-os', expected_status: 'draft' }
+    });
+    assert.equal(validation.response.status, 200);
+    assert.equal(validation.json.valid, true);
+  } finally { globalThis.fetch = original; }
+});
