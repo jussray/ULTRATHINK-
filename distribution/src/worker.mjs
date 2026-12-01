@@ -1,5 +1,5 @@
 // Juss Distribution Service v1.0. No GitHub credential or skill body is ever embedded in client code.
-// Publication moves only validated, source-pinned snapshots; canonicalization requires an exact founder record.
+// Publication moves only validated, source-pinned snapshots; canonicalization requires a trusted founder signature.
 const DEFAULT_REPO = 'jussray/ULTRATHINK-';
 const API = '/api/v1';
 const VERSION = '1.0.0';
@@ -147,6 +147,63 @@ function founderRecord(acceptanceText, version, blobSha) {
   return null;
 }
 
+function assertRevisionAllowed(env, repoSha) {
+  let revoked;
+  try { revoked = JSON.parse(env.REVOKED_REPO_SHAS_JSON ?? '[]'); }
+  catch { throw new ServiceError('invalid_revocation_configuration', 503); }
+  if (!Array.isArray(revoked) || revoked.length > 10000 || !revoked.every(s => typeof s === 'string' && FULL_SHA.test(s))) {
+    throw new ServiceError('invalid_revocation_configuration', 503);
+  }
+  if (!FULL_SHA.test(repoSha || '')) throw new ServiceError('invalid_cached_revision', 503);
+  if (revoked.includes(repoSha)) throw new ServiceError('revision_revoked', 410);
+}
+
+async function verifyFounderAuthority(env, skill, repo) {
+  // The public verification key is controlled outside the source repository.
+  // Missing, malformed or mismatched authority can never promote a kernel.
+  const acceptance = skill.body?.references?.['acceptance.md'] || '';
+  const timestamp = founderRecord(acceptance, skill.version, skill.source_sha);
+  if (!timestamp || !env.FOUNDER_ACCEPTANCE_PUBLIC_JWK) return null;
+  const signatures = [...acceptance.matchAll(/^Founder-Signature:[ \t]*([A-Za-z0-9_-]{86})[ \t]*\r?$/gm)];
+  if (signatures.length !== 1) return null;
+  try {
+    const jwk = JSON.parse(env.FOUNDER_ACCEPTANCE_PUBLIC_JWK);
+    if (!jwk || jwk.kty !== 'EC' || jwk.crv !== 'P-256' || typeof jwk.x !== 'string' || typeof jwk.y !== 'string' || Object.hasOwn(jwk, 'd')) return null;
+    const publicKey = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    const refs = Object.fromEntries(Object.keys(skill.body.references).filter(name => name !== 'acceptance.md').sort().map(name => [name, skill.body.references[name]]));
+    const digest = await sha256(JSON.stringify({ skill_md: skill.body.skill_md, references: refs }));
+    const message = JSON.stringify(['juss-founder-acceptance-v1', repo.toLowerCase(), 'juss-os', skill.version, skill.source_sha, digest, timestamp]);
+    const encoded = signatures[0][1].replaceAll('-', '+').replaceAll('_', '/');
+    const signature = Uint8Array.from(atob(encoded + '=='), x => x.charCodeAt(0));
+    if (signature.byteLength !== 64) return null;
+    const verified = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, signature, new TextEncoder().encode(message));
+    return verified ? { timestamp, digest } : null;
+  } catch { return null; }
+}
+
+async function applyFounderSkill(env, skill, repo) {
+  if (skill.name !== 'juss-os') return;
+  const authority = await verifyFounderAuthority(env, skill, repo);
+  skill.status = authority ? 'canonical' : 'draft';
+  skill.canonical_by = authority?.timestamp || null;
+  skill.founder_signature_verified = !!authority;
+  skill.signed_package_sha256 = authority?.digest || null;
+  skill.validation.checks = skill.validation.checks.filter(c => c.name !== 'founder_signature_verified' && c.name !== 'canonicalization_exact_founder_record');
+  skill.validation.checks.push({ name: 'founder_signature_verified', result: authority ? 'pass' : 'not-accepted' });
+}
+
+async function applySnapshotAuthority(env, snapshot) {
+  assertRevisionAllowed(env, snapshot.repo_sha);
+  const kernel = snapshot.skills['juss-os'];
+  await applyFounderSkill(env, kernel, snapshot.repo);
+  const text = kernel.body.references['acceptance.md'];
+  snapshot.acceptance = acceptanceState(kernel, text, snapshot.repo_sha);
+  snapshot.acceptance.kernel.evidence.acceptance_md_content_hash = 'sha256:' + await sha256(text);
+  snapshot.acceptance.kernel.evidence.founder_signature_verified = kernel.founder_signature_verified;
+  snapshot.acceptance.kernel.evidence.signed_package_sha256 = kernel.signed_package_sha256;
+  return snapshot;
+}
+
 export function validateSkill(name, source, references, sourceSha, acceptance = '') {
   if (!SKILL_NAME.test(name) || !FULL_SHA.test(sourceSha)) throw new ServiceError('invalid_skill_identity', 422);
   const front = parseFrontmatter(source);
@@ -159,12 +216,12 @@ export function validateSkill(name, source, references, sourceSha, acceptance = 
   test('skill_identity_match', front.name === name);
   const version = normalizedVersion(front);
   let status = normalizedStatus(front);
-  const canonicalBy = name === 'juss-os' ? founderRecord(acceptance, version, sourceSha) : null;
+  const canonicalBy = null; // Syntax validation alone is never founder authority.
   if (name === 'juss-os') {
     for (const file of ['os.md', 'runtime-first-class.md', 'acceptance.md', 'operator-addendum.md', 'public-technical-reply-evidence-gate.md']) {
       test(`required_${file}`, typeof references[file] === 'string' && references[file].length > 0);
     }
-    status = canonicalBy ? 'canonical' : 'draft';
+    status = 'draft';
   } else {
     // Inheritance may be expressed in the skill's explicit contract rather than frontmatter.
     // Require both an affirmative kernel load and a strict precedence rule; a name mention is not binding.
@@ -183,7 +240,7 @@ export function validateSkill(name, source, references, sourceSha, acceptance = 
     test('no_generic_ultrathink', !triggers.some(t => t.toLowerCase() === '/ultrathink'));
     test('kernel_boundary_contract', source.includes('cannot override `juss-os` authority, phase, evidence, state, receipt, merge/deploy, or verification gates.'));
   }
-  checks.push({ name: 'canonicalization_exact_founder_record', result: canonicalBy ? 'pass' : 'not-accepted' });
+  checks.push({ name: 'canonicalization_exact_founder_record', result: 'not-accepted' });
   return { name, version, status, sha: sourceSha, canonical_by: canonicalBy, triggers: front.triggers || [], body: { skill_md: source, references }, validation: { passed: true, checks } };
 }
 
@@ -209,6 +266,7 @@ export async function assembleSnapshot(env, ref = null) {
   const repoSha = commit.sha;
   const treeSha = commit.commit?.tree?.sha;
   if (!FULL_SHA.test(repoSha || '') || !FULL_SHA.test(treeSha || '') || (ref && repoSha !== ref)) throw new ServiceError('invalid_github_commit', 502);
+  assertRevisionAllowed(env, repoSha);
   const files = pathEntries(await github(env, `git/trees/${treeSha}?recursive=1`));
   const groups = new Map();
   for (const f of files) {
@@ -250,14 +308,13 @@ export async function assembleSnapshot(env, ref = null) {
     }
   }
   for (const issue of quarantined) console.error('distribution quarantine', issue.skill, issue.code);
-  const acceptance = acceptanceState(skills['juss-os'], acceptanceText, repoSha);
-  acceptance.kernel.evidence.acceptance_md_content_hash = `sha256:${await sha256(acceptanceText)}`;
-  return { repo: normalizeGithubRepo(env.GITHUB_REPO), repo_sha: repoSha, service_version: VERSION, skills, acceptance, quarantined };
+  return applySnapshotAuthority(env, { repo: normalizeGithubRepo(env.GITHUB_REPO), repo_sha: repoSha, service_version: VERSION, skills, quarantined });
 }
 
 async function storeSnapshot(env, snapshot, setCurrent = false) {
   if (!env.SKILL_CACHE) throw new ServiceError('missing_kv_binding', 503);
   const { repo_sha: repoSha, skills } = snapshot;
+  assertRevisionAllowed(env, repoSha);
   // Historical SHA lookups must never mutate the live version-to-commit mapping.
   // Preflight mutable version mappings before publishing a new current snapshot.
   if (setCurrent) {
@@ -299,8 +356,12 @@ async function currentSnapshot(env) {
   if (!env.SKILL_CACHE) throw new ServiceError('missing_kv_binding', 503);
   const head = await env.SKILL_CACHE.get('snapshot:current');
   if (head) {
+    assertRevisionAllowed(env, head);
     const snapshot = await env.SKILL_CACHE.get(`snapshot:${head}`, 'json');
-    if (snapshot) return { snapshot, stale: !!(await env.SKILL_CACHE.get('snapshot:degraded')) };
+    if (snapshot) {
+      if (snapshot.repo_sha !== head) throw new ServiceError('invalid_cached_revision', 503);
+      return { snapshot: await applySnapshotAuthority(env, snapshot), stale: !!(await env.SKILL_CACHE.get('snapshot:degraded')) };
+    }
   }
   try { return { snapshot: await refreshCurrent(env), stale: false }; }
   catch (error) {
@@ -308,7 +369,8 @@ async function currentSnapshot(env) {
     const backupSha = await env.SKILL_CACHE.get('snapshot:last_good');
     const backup = backupSha && await env.SKILL_CACHE.get(`snapshot:${backupSha}`, 'json');
     if (!backup) throw error;
-    return { snapshot: backup, stale: true };
+    if (backup.repo_sha !== backupSha) throw new ServiceError('invalid_cached_revision', 503);
+    return { snapshot: await applySnapshotAuthority(env, backup), stale: true };
   }
 }
 
@@ -336,6 +398,16 @@ async function tokenMatch(request, expected) {
   if (!match) return false;
   const [given, correct] = await Promise.all([crypto.subtle.digest('SHA-256', new TextEncoder().encode(match[1])), crypto.subtle.digest('SHA-256', new TextEncoder().encode(expected))]);
   return compareFixedTime(given, correct);
+}
+
+function assertCredentialScopes(env) {
+  let council;
+  try { council = JSON.parse(env.COUNCIL_API_TOKENS_JSON || '{}'); }
+  catch { council = {}; } // authenticate handles malformed council configuration.
+  const tokens = [env.ADMIN_API_TOKEN, env.FCR_DISTRIBUTION_CLIENT_TOKEN,
+    ...Object.values(council && typeof council === 'object' && !Array.isArray(council) ? council : {})]
+    .filter(value => typeof value === 'string' && value.length > 0);
+  if (new Set(tokens).size !== tokens.length) throw new ServiceError('credential_scope_collision', 503);
 }
 
 async function authenticate(request, env, admin = false) {
@@ -405,6 +477,7 @@ async function route(request, env) {
     const snapshot = await refreshCurrent(env, payload.after);
     return json({ refreshed: true, repo_sha: snapshot.repo_sha, published_skills: Object.keys(snapshot.skills).length });
   }
+  assertCredentialScopes(env);
   if (request.method === 'POST' && path === `${API}/invalidate`) {
     if (!await authenticate(request, env, true)) throw new ServiceError('unauthorized', 401);
     const body = await parseJsonBody(request);
@@ -419,7 +492,7 @@ async function route(request, env) {
     && path === `${API}/skills`
     && typeof fcrReadToken === 'string'
     && fcrReadToken.length >= 24
-    && !/\\s/.test(fcrReadToken)
+    && !/\s/.test(fcrReadToken)
     && await tokenMatch(request, fcrReadToken);
   if (!fcrInventoryOnly && !await authenticate(request, env)) throw new ServiceError('unauthorized', 401);
   if (request.method === 'GET' && (path === `${API}/skills` || path === `${API}/acceptance` || path.endsWith('/latest'))) {
@@ -445,6 +518,7 @@ async function route(request, env) {
       if (!lookup) throw new ServiceError('skill_version_not_found', 404);
       repoSha = lookup.repo_sha;
     }
+    assertRevisionAllowed(env, repoSha);
     let skill = await env.SKILL_CACHE.get(`skill:${name}:${repoSha}`, 'json');
     if (!skill && mode === 'sha') {
       const snapshot = await assembleSnapshot(env, repoSha);
@@ -452,6 +526,8 @@ async function route(request, env) {
       skill = snapshot.skills[name];
     }
     if (!skill) throw new ServiceError('skill_not_found', 404);
+    if (skill.repo_sha !== repoSha) throw new ServiceError('invalid_cached_revision', 503);
+    await applyFounderSkill(env, skill, normalizeGithubRepo(env.GITHUB_REPO));
     return json({ ...skill, pinned: true });
   }
   if (request.method === 'POST' && path === `${API}/validate`) {
