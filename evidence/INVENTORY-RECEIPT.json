@@ -1,0 +1,11 @@
+{
+  "application": "ULTRATHINK-",
+  "repository": "jussray/ULTRATHINK-",
+  "commitSHA": "751236e5b2ab4449af50fd4b91cc2b85867be091",
+  "criterion": "Ecosystem onboarding inventory: repository inventoried at an exact head with root structure and component presence read from the portfolio audit matrix; staged export set generated from the house skill sources.",
+  "observedAt": "2026-12-02T14:05:00Z",
+  "evidenceHash": "362aa2546d863d95cf57a5a4be8a273d9231a42c94016d4d58b2e9ac017ade49",
+  "evidenceSource": "Portfolio audit matrix row in matrix-re-audit.json (ecosystem-build-20261202/matrix-re-audit.json) \u2014 re-issued at firing bound to the fresh head",
+  "status": "VERIFIED",
+  "authorizationGranted": false
+}
