@@ -5,6 +5,8 @@ on:
     paths:
       - '.claude/skills/**'
       - '.github/workflows/ultrathink-conformance.yml'
+      - 'AGENTS.md'
+      - 'evidence/REPO-KNOWLEDGE.md'
   # Required PR checks must run even when changes do not touch skill files.
   pull_request:
     branches:
