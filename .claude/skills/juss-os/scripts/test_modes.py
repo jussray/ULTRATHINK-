@@ -110,5 +110,60 @@ class CliEndToEndTests(unittest.TestCase):
         self.assertEqual(len(out["buckets"]["CLAIMED_TOO_EARLY"]), 1)
 
 
+    def awareness_payload(self):
+        return {
+            "reported_total": 61,
+            "receipt": {
+                "schema": "fcr/portfolio-actions-audit@v1",
+                "discoveryComplete": True, "installationRepositories": 62,
+                "providerInventoryTotal": 62, "installationSelection": "all",
+                "expectedMinimum": 62, "state": "ATTENTION",
+                "repositoryAwareness": {
+                    "contract": "fcr/repository-awareness@v1", "status": "COMPARED",
+                    "current": {"total": 62, "public": 40, "private": 22, "archived": 0},
+                    "prior": {"total": 60, "public": 39, "private": 21, "archived": 0},
+                    "newPublicCandidates": ["synthetic-candidate"], "privateCountDelta": 1,
+                    "authorizesExecution": False, "authorizesPublication": False,
+                },
+            },
+        }
+
+    def test_aware_never_echoes_repository_names_or_claims_live_verification(self):
+        proc = self.run_cli("aware", self.awareness_payload())
+        self.assertEqual(proc.returncode, 1)
+        out = json.loads(proc.stdout)
+        self.assertEqual(out["counts"]["total"], 62)
+        self.assertEqual(out["new_public_candidate_count"], 1)
+        self.assertFalse(out["provider_verified"])
+        self.assertFalse(out["authorizes_execution"])
+        self.assertNotIn("synthetic-candidate", proc.stdout)
+
+    def test_aware_selected_installation_stays_incomplete(self):
+        payload = self.awareness_payload()
+        payload["receipt"]["installationSelection"] = "selected"
+        out = json.loads(self.run_cli("aware", payload).stdout)
+        self.assertEqual(out["coverage"], "REPORTED_INCOMPLETE_OR_UNKNOWN")
+
+    def test_aware_rejects_malformed_totals_and_escalated_authority(self):
+        for mutate in ("total", "authority"):
+            payload = self.awareness_payload()
+            if mutate == "total":
+                payload["receipt"]["providerInventoryTotal"] = 99
+            else:
+                payload["receipt"]["repositoryAwareness"]["authorizesExecution"] = True
+            proc = self.run_cli("aware", payload)
+            self.assertEqual(proc.returncode, 2)
+            self.assertEqual(json.loads(proc.stdout)["state"], "BLOCKED_INPUT")
+
+    def test_suggest_routes_newsletters_without_claiming_metrics_or_delivery(self):
+        proc = self.run_cli("suggest", self.awareness_payload())
+        self.assertEqual(proc.returncode, 1)
+        out = json.loads(proc.stdout)
+        self.assertEqual(out["metrics"], "UNKNOWN")
+        self.assertFalse(out["authorizes_publication"])
+        self.assertIn("beehiiv", proc.stdout)
+        self.assertIn("Mailchimp", proc.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

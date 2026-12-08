@@ -112,3 +112,7 @@ Prove the real path. Write the receipt. Stop at the next gate.
 ```
 
 Repo home is not runtime proof. A skill file is not deployment proof. A receipt is not authority. A merge is not outcome verification.
+
+## Portfolio awareness and distribution suggestions (source candidate)
+
+The portable dispatcher accepts an input JSON object with `receipt` (the existing FCR portfolio-actions-audit receipt) and optional `reported_total`. Use `ultrathink.py aware --input <receipt-wrapper>` or `ultrathink.py suggest --input <receipt-wrapper>`. The commands validate aggregate shape and report gaps without echoing repository names, requesting credentials, reading providers, or granting authority. A well-formed caller-supplied receipt exits 1 (`REVIEW_REQUIRED`); malformed or incomplete input exits 2. Neither is independent provider verification. Use FCR's trusted installation observer to establish provenance and refresh current coverage. `/suggest` proposes AI Field Notes, beehiiv and separately consented Mailchimp lanes; no real metrics, delivery, private-source export or publication is implied. This extends the dispatcher without changing the signed kernel or acceptance record. Runtime distribution activation remains a separate gate.
