@@ -26,3 +26,13 @@ Server-only configuration: `ULTRATHINK_FOUNDER_SUBJECT` is the authorized founde
 ## Change receipt
 
 Phase: IMPLEMENTATION. Write owner: ChatGPT. Target: fix/repo-knowledge-20261208. Baseline SHA above. Scope: refresh knowledge and prevent stale or private metadata from being treated as current public proof. Historical branch head 2be160d7e4db1403d21ae8c6912ece129cc986ad: [CI run 48014482576](https://github.com/jussray/ULTRATHINK-/actions/runs/48014482576) completed successfully, including conformance and receipt-integrity steps. Founder-reader changes require their own exact-head CI and live founder-session verification. No merge, deployment or formal kernel acceptance claimed. Rollback: revert the branch commits or decline the branch change.
+
+## Server and refresh integration — 2026-12-08
+
+The existing founder reader's conformance and receipt-integrity checks passed at branch head bfc639bcfb633cb5fa6dc515bafceed6ca12a2ce ([run 48016575631](https://github.com/jussray/ULTRATHINK-/actions/runs/48016575631)). That proof is historical for subsequent changes.
+
+The WSGI entry point is `founder_knowledge_app:application` in `.claude/skills/juss-os/scripts/`. It exposes GET /knowledge/repositories and GET /knowledge/source?repository=<name>&path=<path>. Host it only behind the trusted founder server boundary with TLS, bounded request rates, and request/response logging disabled or redacted (including query strings and Authorization). Use a production WSGI host, not the Python development server. Every call requires a current FCR bearer and rechecks the configured founder account and GitHub ownership. Responses are private/no-store; no cross-origin sharing or writes. Configure the two existing server-only variables; never transmit them to a browser or CI. No production host, session, or provider integration has been verified.
+
+Public-only refresh is defined in .github/workflows/public-knowledge-refresh.yml, daily at 11:23 UTC and manually triggered. It reads anonymous public metadata and outputs only the count; it never writes repository state, persists an artifact, or reads private repositories. Scheduled runs require the workflow to be on the default branch. Private discovery remains on-demand, authenticated, and in memory. No scheduled private data collection or automatic publication is authorized.
+
+Rollback: revert the WSGI and refresh workflow commits. New HTTP tests are included in conformance. Do not mark this task complete until exact-head CI and the actual founder-only production route (including guest denial) have been verified.
