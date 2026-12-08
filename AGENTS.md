@@ -5,7 +5,7 @@ Applies to every agent working in this repository, on any runtime: Claude Code, 
 ## Read order
 1. This file. Claude Code also reads `CLAUDE.md`, which adds only Claude Code specifics.
 2. `.claude/skills/juss-os/SKILL.md`, then `references/os.md`, `runtime-first-class.md` and `acceptance.md`.
-3. Read `evidence/REPO-KNOWLEDGE.md` and refresh relevant GitHub metadata before relying on saved repository state. Public metadata is not CI, deployment, or runtime proof.
+3. Read `evidence/REPO-KNOWLEDGE.md` and refresh relevant GitHub metadata before relying on saved repository state. Public metadata is not CI, deployment, or runtime proof. For founder-authorized private or public source, use the founder-bound reader described in that reference; require current FCR identity and GitHub owner verification. Never expose private results to guests, public artifacts, CI, model providers or logs.
 4. The target repository's own agent docs (`CLAUDE.md`, `AGENTS.md`, `.claude/`). Stricter rules win.
 5. Only the specialized skill whose job applies.
 
