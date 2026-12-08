@@ -5,8 +5,9 @@ Applies to every agent working in this repository, on any runtime: Claude Code, 
 ## Read order
 1. This file. Claude Code also reads `CLAUDE.md`, which adds only Claude Code specifics.
 2. `.claude/skills/juss-os/SKILL.md`, then `references/os.md`, `runtime-first-class.md` and `acceptance.md`.
-3. The target repository's own agent docs (`CLAUDE.md`, `AGENTS.md`, `.claude/`). Stricter rules win.
-4. Only the specialized skill whose job applies.
+3. Read `evidence/REPO-KNOWLEDGE.md` and refresh relevant GitHub metadata before relying on saved repository state. Public metadata is not CI, deployment, or runtime proof.
+4. The target repository's own agent docs (`CLAUDE.md`, `AGENTS.md`, `.claude/`). Stricter rules win.
+5. Only the specialized skill whose job applies.
 
 Never ask the founder to restate any of these files.
 
@@ -15,9 +16,9 @@ Never ask the founder to restate any of these files.
 | Skill | Trigger(s) | Owns | Status |
 | --- | --- | --- | --- |
 | `juss-os` | none (kernel) | authority, evidence, gates, receipts | on main |
-| `futureyou-me-v10` | `/futureyou`, `/intent`, `/handoff` | intake, routing, 5W1H, Attack Ten taxonomy, handoff receipt, approval scope | open draft PR #5, not on main |
+| `futureyou-me-v10` | `/futureyou`, `/intent`, `/handoff` | intake, routing, 5W1H, Attack Ten taxonomy, handoff receipt, approval scope | on main (PR #5 merged) |
 | `godmode-devil-ultrathink` | `/godmode`, `/devil` | challenge, fix, verify, commit with evidence | on main (PR #7, merged 2026-10-22) |
-| `juss-command-codex` | `/swot` to `/codereview`, `/attack`, `/5w1h` | named one-shot command specs | open PR #4, not on main |
+| `juss-command-codex` | `/swot` to `/codereview`, `/attack`, `/5w1h` | named one-shot command specs | on main (PR #4 merged) |
 | `confess`, `truthmode`, `reasoning-stack`, `juss-af-skills-pack` | see each file | self-audit, evidence, decision lenses, creative module | on main |
 
 Bare `ULTRATHINK` is kernel-owned. No skill other than `juss-os` claims it.
@@ -32,7 +33,7 @@ Read the Resuming section of `futureyou-me-v10` before any push, PR, merge, depl
 | Claude Code | Skills under `.claude/skills/` are read when the repository is open. Confirm per session. | Shell, git and `gh` in a repository session | local command output, CI and PR readback |
 | Cowork | Add the `SKILL.md` to the Cowork skill library. Loading mechanics UNKNOWN in this session; confirm in the product. | Unknown per session. Check before claiming a command ran. | only what the session actually ran; otherwise UNVERIFIED |
 | Claude chat | Attach the `SKILL.md` to a project, or paste it as the project instruction | none by default | reply text only |
-| ChatGPT | Paste as custom instructions, or attach as a knowledge file | code execution only where enabled | reply text; command output only where actually run |
+| ChatGPT | Paste as custom instructions, or attach as a knowledge file | connector or code execution only where enabled and authorized | observed connector readback, reply text, command output only where actually run |
 | Muse, DeepSeek, Perplexity | Paste as the system or project instruction | Unknown. Check before claiming. | reply text only |
 
 ## Runtime rules (every runtime)
