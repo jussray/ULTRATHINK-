@@ -25,12 +25,86 @@ def matches(pattern, value):
     return isinstance(value, str) and pattern.fullmatch(value) is not None
 
 
+def project_fcr_window(payload, blocked):
+    """Consume the existing FCR discovery response; never issue a checkpoint."""
+    scope = payload.get("scope_digest")
+    window = payload.get("fcr_checkpoints")
+    if (not matches(HEX, scope) or not isinstance(window, dict)
+            or "milestones" in payload or "events" in payload):
+        return blocked
+    items = window.get("items")
+    scanned = window.get("scanned")
+    if (window.get("boundedWindow") is not True
+            or window.get("currentEvidenceVerified") is not False
+            or window.get("authorizesExecution") is not False
+            or not isinstance(items, list) or len(items) > 20
+            or type(scanned) is not int or not len(items) <= scanned <= 200):
+        return blocked
+    seen, tasks = set(), []
+    for item in items:
+        if not isinstance(item, dict):
+            return blocked
+        task_id, checkpoint = item.get("taskId"), item.get("fingerprint")
+        p = item.get("progress")
+        if (not isinstance(task_id, str)
+                or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}", task_id) is None
+                or task_id in seen or not matches(HEX, checkpoint)
+                or not isinstance(p, dict)):
+            return blocked
+        seen.add(task_id)
+        n, active = p.get("recordedPercent"), p.get("activeView")
+        state, lifecycle = p.get("state"), item.get("taskState")
+        invalidated = item.get("invalidatedAt")
+        if ("invalidatedAt" not in item or "recordedPercent" not in p
+                or "currentPercent" not in p or p["currentPercent"] is not None
+                or p.get("currentEvidenceVerified") is not False
+                or p.get("authorizesExecution") is not False
+                or type(active) is not bool
+                or lifecycle not in ("ACTIVE", "RESULT_SUBMITTED", "VERIFIED", "CLOSED")
+                or (n is not None and (type(n) is not int or not 0 <= n <= 100))):
+            return blocked
+        if invalidated is not None:
+            if (not isinstance(invalidated, str) or not invalidated
+                    or item.get("status") != "INVALIDATED" or state != "INVALIDATED"
+                    or n is not None or not active):
+                return blocked
+        elif item.get("status") != "PERSISTED_NOT_REVALIDATED":
+            return blocked
+        elif state == "ARCHIVED_RECORDED":
+            if lifecycle != "CLOSED" or n != 100 or active:
+                return blocked
+        elif state != "REVALIDATE" or not active or n == 100:
+            return blocked
+        tasks.append({
+            "task_digest": digest([scope, task_id]),
+            "checkpoint_digest": checkpoint,
+            "recorded_percent": n, "state": state, "recorded_active": active,
+            "bar": None if n is None else "#" * (n // 5) + "-" * (20 - n // 5),
+        })
+    tasks.sort(key=lambda t: t["task_digest"])
+    fingerprint = digest(["fcr-checkpoint-window", scope])
+    return {
+        "mode": "/progress", "state": "REVIEW_REQUIRED",
+        "source": "caller_supplied_fcr_checkpoint_window",
+        "fingerprint": fingerprint, "receipt_digest": digest([fingerprint, scanned, tasks]),
+        "reported_percent": None, "verified_percent": None,
+        "coverage_complete": False, "scanned": scanned, "tasks": tasks,
+        "active_count": sum(t["recorded_active"] for t in tasks),
+        "recorded_closed_count": sum(not t["recorded_active"] for t in tasks),
+        "unknown_count": sum(t["recorded_percent"] is None for t in tasks),
+        "archive_authorized": False, "provider_verified": False,
+        "next_gate": "Revalidate through authenticated FCR checkpoint discovery and independent evidence; no lifecycle mutation is authorized.",
+    }
+
+
 def project(payload):
     blocked = {"mode": "/progress", "state": "BLOCKED_INPUT",
                "reported_percent": None, "verified_percent": None,
                "archive_authorized": False, "provider_verified": False}
     if not isinstance(payload, dict):
         return blocked
+    if "fcr_checkpoints" in payload:
+        return project_fcr_window(payload, blocked)
     scope = payload.get("scope_digest")
     milestones = payload.get("milestones")
     events = payload.get("events")

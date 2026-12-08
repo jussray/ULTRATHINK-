@@ -251,6 +251,64 @@ class CliEndToEndTests(unittest.TestCase):
             self.assertEqual(json.loads(proc.stdout)["persistence"], "blocked")
             self.assertEqual(path.read_text(encoding="utf-8"), "existing")
 
+    def fcr_progress_payload(self):
+        def item(task, percent, state, active, lifecycle, invalidated=None):
+            return {
+                "taskId": task, "fingerprint": "b" * 64,
+                "taskState": lifecycle,
+                "invalidatedAt": invalidated,
+                "status": "INVALIDATED" if invalidated else "PERSISTED_NOT_REVALIDATED",
+                "progress": {
+                    "recordedPercent": percent, "currentPercent": None,
+                    "state": state, "activeView": active,
+                    "currentEvidenceVerified": False, "authorizesExecution": False,
+                },
+            }
+        return {
+            "scope_digest": "a" * 64,
+            "fcr_checkpoints": {
+                "boundedWindow": True, "scanned": 5,
+                "currentEvidenceVerified": False, "authorizesExecution": False,
+                "items": [
+                    item("private-active", 50, "REVALIDATE", True, "ACTIVE"),
+                    item("private-closed", 100, "ARCHIVED_RECORDED", False, "CLOSED"),
+                    item("private-stale", None, "INVALIDATED", True, "CLOSED", "2026-12-08T00:00:00Z"),
+                ],
+            },
+        }
+
+    def test_progress_consumes_fcr_checkpoint_window_without_promoting_recorded_proof(self):
+        proc = self.run_cli("progress", self.fcr_progress_payload())
+        self.assertEqual(proc.returncode, 1)
+        out = json.loads(proc.stdout)
+        self.assertEqual(out["source"], "caller_supplied_fcr_checkpoint_window")
+        self.assertEqual(out["active_count"], 2)
+        self.assertEqual(out["recorded_closed_count"], 1)
+        self.assertEqual(out["unknown_count"], 1)
+        self.assertIsNone(out["verified_percent"])
+        self.assertFalse(out["archive_authorized"])
+        self.assertNotIn("private-active", proc.stdout)
+        self.assertFalse(out["coverage_complete"])
+
+    def test_progress_rejects_duplicate_or_overclaimed_fcr_checkpoint(self):
+        for kind in ("duplicate", "current", "closure"):
+            payload = self.fcr_progress_payload()
+            items = payload["fcr_checkpoints"]["items"]
+            if kind == "duplicate":
+                items.append(items[0])
+            elif kind == "current":
+                items[0]["progress"]["currentPercent"] = 100
+            else:
+                items[1]["taskState"] = "ACTIVE"
+            proc = self.run_cli("progress", payload)
+            self.assertEqual(proc.returncode, 2, proc.stdout)
+            self.assertEqual(json.loads(proc.stdout)["state"], "BLOCKED_INPUT")
+
+    def test_progress_rejects_mixed_fcr_and_local_sources(self):
+        payload = self.fcr_progress_payload()
+        payload["events"] = []
+        self.assertEqual(self.run_cli("progress", payload).returncode, 2)
+
     def test_progress_rejects_duplicate_milestones(self):
         payload = self.progress_payload()
         payload["milestones"].append(payload["milestones"][0])
