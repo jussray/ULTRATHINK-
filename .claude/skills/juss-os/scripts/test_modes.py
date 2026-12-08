@@ -256,6 +256,9 @@ class CliEndToEndTests(unittest.TestCase):
             return {
                 "taskId": task, "fingerprint": "b" * 64,
                 "taskState": lifecycle,
+                "remainingStepIds": ["integrations", "tests", "delivery", "verification"]
+                if lifecycle == "ACTIVE" else [],
+                "nextActionRef": "fcr:actions/revalidate" if lifecycle == "ACTIVE" else None,
                 "invalidatedAt": invalidated,
                 "status": "INVALIDATED" if invalidated else "PERSISTED_NOT_REVALIDATED",
                 "progress": {
@@ -303,6 +306,33 @@ class CliEndToEndTests(unittest.TestCase):
             proc = self.run_cli("progress", payload)
             self.assertEqual(proc.returncode, 2, proc.stdout)
             self.assertEqual(json.loads(proc.stdout)["state"], "BLOCKED_INPUT")
+
+    def test_progress_rejects_fcr_weight_mismatch_and_invalidated_action(self):
+        for kind in ("weight", "duplicate_step", "unknown_step", "stale_action", "closed_step"):
+            payload = self.fcr_progress_payload()
+            items = payload["fcr_checkpoints"]["items"]
+            if kind == "weight":
+                items[0]["progress"]["recordedPercent"] = 90
+            elif kind == "duplicate_step":
+                items[0]["remainingStepIds"].append("tests")
+            elif kind == "unknown_step":
+                items[0]["remainingStepIds"].append("invented")
+            elif kind == "stale_action":
+                items[2]["nextActionRef"] = "fcr:actions/revalidate"
+            else:
+                items[1]["remainingStepIds"] = ["verification"]
+            proc = self.run_cli("progress", payload)
+            self.assertEqual(proc.returncode, 2, proc.stdout)
+
+    def test_progress_accepts_unknown_legacy_milestones_and_unclosed_cap(self):
+        payload = self.fcr_progress_payload()
+        row = payload["fcr_checkpoints"]["items"][0]
+        row["remainingStepIds"] = ["legacy-step"]
+        row["progress"]["recordedPercent"] = None
+        self.assertEqual(self.run_cli("progress", payload).returncode, 1)
+        row["remainingStepIds"] = []
+        row["progress"]["recordedPercent"] = 99
+        self.assertEqual(self.run_cli("progress", payload).returncode, 1)
 
     def test_progress_rejects_mixed_fcr_and_local_sources(self):
         payload = self.fcr_progress_payload()

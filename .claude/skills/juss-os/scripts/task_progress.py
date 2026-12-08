@@ -15,6 +15,8 @@ HEX = re.compile(r"[a-f0-9]{64}")
 SHA = re.compile(r"[a-f0-9]{40}")
 ID = re.compile(r"[a-zA-Z0-9_.-]{1,100}")
 STATES = {"pending", "blocked", "failed", "stale", "verified"}
+FCR_WEIGHTS = {"audit": 10, "plan": 10, "implementation": 30,
+               "integrations": 15, "tests": 15, "delivery": 10, "verification": 10}
 
 
 def digest(value):
@@ -55,6 +57,11 @@ def project_fcr_window(payload, blocked):
         n, active = p.get("recordedPercent"), p.get("activeView")
         state, lifecycle = p.get("state"), item.get("taskState")
         invalidated = item.get("invalidatedAt")
+        left = item.get("remainingStepIds")
+        if (not isinstance(left, list) or len(left) > 40
+                or not all(isinstance(step, str) for step in left)
+                or "nextActionRef" not in item):
+            return blocked
         if ("invalidatedAt" not in item or "recordedPercent" not in p
                 or "currentPercent" not in p or p["currentPercent"] is not None
                 or p.get("currentEvidenceVerified") is not False
@@ -66,15 +73,20 @@ def project_fcr_window(payload, blocked):
         if invalidated is not None:
             if (not isinstance(invalidated, str) or not invalidated
                     or item.get("status") != "INVALIDATED" or state != "INVALIDATED"
-                    or n is not None or not active):
+                    or n is not None or not active or left or item["nextActionRef"] is not None):
                 return blocked
         elif item.get("status") != "PERSISTED_NOT_REVALIDATED":
             return blocked
         elif state == "ARCHIVED_RECORDED":
-            if lifecycle != "CLOSED" or n != 100 or active:
+            if (lifecycle != "CLOSED" or n != 100 or active or left
+                    or item["nextActionRef"] is not None):
                 return blocked
         elif state != "REVALIDATE" or not active or n == 100:
             return blocked
+        elif n is not None:
+            if (len(set(left)) != len(left) or any(step not in FCR_WEIGHTS for step in left)
+                    or n != min(99, 100 - sum(FCR_WEIGHTS[step] for step in left))):
+                return blocked
         tasks.append({
             "task_digest": digest([scope, task_id]),
             "checkpoint_digest": checkpoint,
