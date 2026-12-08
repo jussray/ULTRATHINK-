@@ -8,12 +8,13 @@ import confess
 import truthmode
 import portfolio_awareness
 import task_progress
+import repo_reality
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="mode", required=True)
-    for name in ("truthmode", "confess", "aware", "suggest", "progress"):
+    for name in ("truthmode", "confess", "aware", "suggest", "progress", "repo-reality"):
         p = sub.add_parser(name)
         p.add_argument("--input")
         p.add_argument("--compact", action="store_true")
@@ -23,6 +24,8 @@ def main(argv=None) -> int:
         delegated += ["--input", args.input]
     if args.compact:
         delegated.append("--compact")
+    if args.mode == "repo-reality":
+        return repo_reality.main(delegated)
     if args.mode == "progress":
         return task_progress.main(delegated)
     if args.mode in ("aware", "suggest"):
