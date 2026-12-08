@@ -1,0 +1,369 @@
+{
+  "observedOn": "2026-12-08",
+  "source": "GitHub repository search: user:jussray is:public (page 1, requested 100)",
+  "scope": "Public metadata returned by connector; completeness of account inventory UNKNOWN",
+  "authorizationGranted": false,
+  "count": 40,
+  "repositories": [
+    {
+      "repository": "jussray/aegis",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/alexa-commerce-engine-",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/Ayure",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/Bleeding-Ink",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/chief-ai-machine",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/Council-Bus",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/Entitled",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/exact-match-engine",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/exact-match-engine-",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/founder-control-room",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/ImInYoCity",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/jbh-private",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/juss-co-ai-studio",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/juss-protect-me",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/juss-protect-me-2",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/jussbeautifulhair-site",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/JussPay",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/jussray",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/Living-Truth",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/make-image",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/make-video-",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/medusa",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/promptos",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/ProofPrint",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/sarissa",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/Sekret-Bip",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/sekret-bip-companions",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/Sekret-Bip-Gov",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/Sekret-Bip-Parents",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/signal-loop",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/SleepWealth-Agent",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/solcontinuity",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/SolWealth-Meteora-",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/steel-city",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/StoryEngine",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/sync-party-game",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/THINK-TANK",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/truth-weaver",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/ULTRATHINK-",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    },
+    {
+      "repository": "jussray/visual-makeover",
+      "default_branch": "main",
+      "archived": false,
+      "head": "UNKNOWN",
+      "ci": "UNKNOWN",
+      "deployment": "UNKNOWN",
+      "runtime": "UNKNOWN"
+    }
+  ]
+}
