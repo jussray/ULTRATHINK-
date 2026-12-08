@@ -164,6 +164,60 @@ class CliEndToEndTests(unittest.TestCase):
         self.assertIn("beehiiv", proc.stdout)
         self.assertIn("Mailchimp", proc.stdout)
 
+    def progress_payload(self):
+        return {
+            "scope_digest": "a" * 64,
+            "milestones": [
+                {"id": "source", "target_sha": "b" * 40},
+                {"id": "runtime", "target_sha": "c" * 40},
+            ],
+            "events": [
+                {"id": "source", "target_sha": "b" * 40, "status": "verified",
+                 "evidence_digest": "d" * 64},
+            ],
+        }
+
+    def test_progress_projects_unique_current_milestones(self):
+        payload = self.progress_payload()
+        payload["events"] *= 2
+        payload["events"].append(
+            {"id": "runtime", "target_sha": "e" * 40, "status": "verified",
+             "evidence_digest": "f" * 64}
+        )
+        proc = self.run_cli("progress", payload)
+        self.assertEqual(proc.returncode, 1)
+        out = json.loads(proc.stdout)
+        self.assertEqual(out["reported_percent"], 50)
+        self.assertEqual(out["unique_events"], 2)
+        self.assertIsNone(out["verified_percent"])
+        self.assertFalse(out["archive_authorized"])
+
+    def test_progress_completion_is_candidate_only_and_regression_reopens(self):
+        payload = self.progress_payload()
+        payload["events"].append(
+            {"id": "runtime", "target_sha": "c" * 40, "status": "verified",
+             "evidence_digest": "f" * 64}
+        )
+        full = json.loads(self.run_cli("progress", payload).stdout)
+        self.assertEqual(full["reported_percent"], 100)
+        self.assertTrue(full["completion_candidate"])
+        self.assertFalse(full["archive_authorized"])
+        payload["events"].append(
+            {"id": "runtime", "target_sha": "c" * 40, "status": "failed",
+             "evidence_digest": "e" * 64}
+        )
+        reopened = json.loads(self.run_cli("progress", payload).stdout)
+        self.assertEqual(reopened["reported_percent"], 50)
+        self.assertEqual(reopened["fingerprint"], full["fingerprint"])
+        self.assertNotEqual(reopened["receipt_digest"], full["receipt_digest"])
+
+    def test_progress_rejects_duplicate_milestones(self):
+        payload = self.progress_payload()
+        payload["milestones"].append(payload["milestones"][0])
+        proc = self.run_cli("progress", payload)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIsNone(json.loads(proc.stdout)["reported_percent"])
+
 
 if __name__ == "__main__":
     unittest.main()
