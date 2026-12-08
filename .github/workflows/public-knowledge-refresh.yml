@@ -1,0 +1,22 @@
+name: Public knowledge refresh
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Observe public inventory without persisting names or credentials
+        run: |
+          set -euo pipefail
+          python .claude/skills/juss-os/scripts/repo_knowledge.py | python -c 'import json,sys; x=json.load(sys.stdin); assert x["authorizationGranted"] is False; print("Public repository metadata observations:", x["count"])'
