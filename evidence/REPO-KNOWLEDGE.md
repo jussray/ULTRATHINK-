@@ -1,6 +1,6 @@
 # Repository knowledge — 2026-12-08
 
-Baseline inspected: [ULTRATHINK- main@f7ce3bf595e7515d2c1d1da05a580f0019bf9397](https://github.com/jussray/ULTRATHINK-/commit/f7ce3bf595e7515d2c1d1da05a580f0019bf9397). Repository search returned 40 public repository records for jussray; this is not an asserted total account count. Private repositories and content are excluded. See PUBLIC-REPO-KNOWLEDGE.json.
+Baseline inspected: [ULTRATHINK- main@f7ce3bf595e7515d2c1d1da05a580f0019bf9397](https://github.com/jussray/ULTRATHINK-/commit/f7ce3bf595e7515d2c1d1da05a580f0019bf9397). Repository search returned 40 public repository records for jussray; this is not an asserted total account count. Private repositories and content are excluded from this historical public snapshot. See PUBLIC-REPO-KNOWLEDGE.json; never treat it as the founder's full inventory.
 
 ## Reconciliation
 
@@ -17,6 +17,12 @@ Run `python3 .claude/skills/juss-os/scripts/repo_knowledge.py` for fresh public 
 
 Treat saved metadata as STALE for decisions until refreshed. Before any target change inspect its actual default branch and exact SHA, repo agent instructions, current relevant PRs and checks, and the user-facing runtime when applicable. Preserve separate source, CI, deploy and runtime evidence; UNKNOWN is not a failure or a passing result. Reuse applicable existing PRs. Stop at the authorization or verification boundary.
 
+## Founder-only repository knowledge
+
+The server-side `FounderReader` in `.claude/skills/juss-os/scripts/founder_repo_knowledge.py` supports public and private repositories owned by the bound GitHub account. Each inventory or file read verifies the current bearer with FCR `/auth/me`, matches the immutable founder subject configured on the server, verifies GitHub `/user` against the expected owner, and checks repository ownership and read permission. Source reads resolve the current default branch to an exact commit before requesting a bounded UTF-8 file. No client-supplied role, repository owner, GitHub credential, provider URL or mutation is accepted. Secret-like paths are denied; source contents are still confidential and must not be forwarded or logged. Provider errors fail closed.
+
+Server-only configuration: `ULTRATHINK_FOUNDER_SUBJECT` is the authorized founder account UUID; `ULTRATHINK_FOUNDER_GITHUB_TOKEN` is the founder-bound read-only credential. Do not commit values or attach either to public CI. The host must require the founder session, avoid caching/logging results and keep them in founder-only memory or authorized private storage. The reader never persists an inventory or grants write authority. No live server wiring or authenticated end-to-end request is claimed until observed. Non-owner and unlinked accounts remain excluded; visibility alone grants no access.
+
 ## Change receipt
 
-Phase: IMPLEMENTATION. Write owner: ChatGPT. Target: fix/repo-knowledge-20261208. Baseline SHA above. Scope: refresh knowledge and prevent stale or private metadata from being treated as current public proof. Four focused snapshot tests passed in a local isolated copy; Python compile check passed. Live refresh and full repository suite not executed locally (GitHub DNS unavailable). No CI, merge, deployment or formal kernel acceptance claimed. Rollback: revert the branch commits or decline the branch change.
+Phase: IMPLEMENTATION. Write owner: ChatGPT. Target: fix/repo-knowledge-20261208. Baseline SHA above. Scope: refresh knowledge and prevent stale or private metadata from being treated as current public proof. Historical branch head 2be160d7e4db1403d21ae8c6912ece129cc986ad: [CI run 48014482576](https://github.com/jussray/ULTRATHINK-/actions/runs/48014482576) completed successfully, including conformance and receipt-integrity steps. Founder-reader changes require their own exact-head CI and live founder-session verification. No merge, deployment or formal kernel acceptance claimed. Rollback: revert the branch commits or decline the branch change.
