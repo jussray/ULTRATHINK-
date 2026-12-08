@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+from pathlib import Path
 import re
 import sys
 
@@ -80,10 +82,37 @@ def project(payload):
     }
 
 
+def persist_receipt(result, directory):
+    # Operator-selected local storage only; never overwrite, delete, or export.
+    base = Path(directory)
+    if not base.is_dir() or base.is_symlink():
+        return "blocked"
+    path = base / (result["receipt_digest"] + ".json")
+    data = (json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    try:
+        with path.open("xb") as output:
+            output.write(data)
+            output.flush()
+            os.fsync(output.fileno())
+        return "created"
+    except FileExistsError:
+        try:
+            if path.is_symlink() or not path.is_file():
+                return "blocked"
+            with path.open("rb") as previous:
+                return "already_recorded" if previous.read(len(data) + 1) == data else "blocked"
+        except OSError:
+            return "blocked"
+    except OSError:
+        # Preserve any partial file for review. Never silently replace evidence.
+        return "blocked"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input")
     parser.add_argument("--compact", action="store_true")
+    parser.add_argument("--receipt-dir", help="Existing local directory for immutable projection receipts")
     args = parser.parse_args(argv)
     try:
         if args.input:
@@ -97,5 +126,9 @@ def main(argv=None):
     except (OSError, ValueError, RecursionError):
         payload = None
     result = project(payload)
+    if args.receipt_dir and result["state"] == "REVIEW_REQUIRED":
+        result["persistence"] = persist_receipt(result, args.receipt_dir)
     print(json.dumps(result, indent=None if args.compact else 2, sort_keys=True))
+    if result.get("persistence") == "blocked":
+        return 2
     return 1 if result["state"] == "REVIEW_REQUIRED" else 2

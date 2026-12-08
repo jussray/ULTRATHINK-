@@ -18,6 +18,8 @@ def main(argv=None) -> int:
         p = sub.add_parser(name)
         p.add_argument("--input")
         p.add_argument("--compact", action="store_true")
+        if name == "progress":
+            p.add_argument("--receipt-dir")
     args = ap.parse_args(argv)
     delegated = []
     if args.input:
@@ -27,6 +29,8 @@ def main(argv=None) -> int:
     if args.mode == "repo-reality":
         return repo_reality.main(delegated)
     if args.mode == "progress":
+        if args.receipt_dir:
+            delegated += ["--receipt-dir", args.receipt_dir]
         return task_progress.main(delegated)
     if args.mode in ("aware", "suggest"):
         return portfolio_awareness.main(delegated, mode=args.mode)

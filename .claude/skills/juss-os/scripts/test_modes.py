@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 import confess
@@ -210,6 +211,45 @@ class CliEndToEndTests(unittest.TestCase):
         self.assertEqual(reopened["reported_percent"], 50)
         self.assertEqual(reopened["fingerprint"], full["fingerprint"])
         self.assertNotEqual(reopened["receipt_digest"], full["receipt_digest"])
+
+    def test_progress_receipts_are_persistent_idempotent_and_non_destructive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            payload = self.progress_payload()
+            def run():
+                return subprocess.run(
+                    [sys.executable, str(SCRIPT), "progress", "--compact",
+                     "--receipt-dir", directory],
+                    input=json.dumps(payload), text=True, capture_output=True,
+                    check=False,
+                )
+            first = json.loads(run().stdout)
+            self.assertEqual(first["persistence"], "created")
+            path = Path(directory) / (first["receipt_digest"] + ".json")
+            original = path.read_bytes()
+            self.assertEqual(json.loads(run().stdout)["persistence"], "already_recorded")
+            self.assertEqual(path.read_bytes(), original)
+            payload["events"].append(
+                {"id": "source", "target_sha": "b" * 40, "status": "failed",
+                 "evidence_digest": "e" * 64}
+            )
+            next_receipt = json.loads(run().stdout)
+            self.assertEqual(next_receipt["reported_percent"], 0)
+            self.assertEqual(len(list(Path(directory).glob("*.json"))), 2)
+            self.assertEqual(path.read_bytes(), original)
+
+    def test_progress_never_overwrites_conflicting_receipt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            payload = self.progress_payload()
+            projected = json.loads(self.run_cli("progress", payload).stdout)
+            path = Path(directory) / (projected["receipt_digest"] + ".json")
+            path.write_text("existing", encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "progress", "--receipt-dir", directory],
+                input=json.dumps(payload), text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertEqual(json.loads(proc.stdout)["persistence"], "blocked")
+            self.assertEqual(path.read_text(encoding="utf-8"), "existing")
 
     def test_progress_rejects_duplicate_milestones(self):
         payload = self.progress_payload()
