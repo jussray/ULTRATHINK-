@@ -1,16 +1,13 @@
 name: Juss distribution contract
 
 on:
+  # Distribution validates the checked-out skill tree, not only Worker files.
   push:
-    paths:
-      - 'distribution/**'
-      - '.github/workflows/juss-distribution-contract.yml'
+    branches:
+      - main
   pull_request:
     branches:
       - main
-    paths:
-      - 'distribution/**'
-      - '.github/workflows/juss-distribution-contract.yml'
 
 permissions:
   contents: read
@@ -19,11 +16,48 @@ jobs:
   worker-contract:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out exact source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: source
+          persist-credentials: false
+      - name: Check out PR integration candidate
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: merge-candidate
+          persist-credentials: false
+      - name: Verify exact checkout identities
+        shell: bash
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"
+          printf 'Exact source head: %s\n' "$EXPECTED_SOURCE_SHA"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            test "$(git -C merge-candidate rev-parse HEAD)" = "$GITHUB_SHA"
+            printf 'PR integration candidate: %s\n' "$GITHUB_SHA"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check Worker syntax
-        run: node --check distribution/src/worker.mjs
-      - name: Test Worker and checked-out skill contracts
-        run: npm --prefix distribution test
+      - name: Test exact source and distinct integration tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          verify_tree() (
+            cd "$1"
+            node --check distribution/src/worker.mjs
+            npm --prefix distribution test
+          )
+          verify_tree source
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            if [ "$(git -C source rev-parse HEAD^{tree})" = "$(git -C merge-candidate rev-parse HEAD^{tree})" ]; then
+              echo 'Integration candidate uses the identical tested Git tree.'
+            else
+              verify_tree merge-candidate
+            fi
+          fi

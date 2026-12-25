@@ -1,10 +1,10 @@
 name: ULTRATHINK conformance
 
 on:
+  # Revalidate the exact canonical source after every main update.
   push:
-    paths:
-      - '.claude/skills/**'
-      - '.github/workflows/ultrathink-conformance.yml'
+    branches:
+      - main
   # Required PR checks must run even when changes do not touch skill files.
   pull_request:
     branches:
@@ -17,14 +17,49 @@ jobs:
   modes:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out exact source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: source
+          persist-credentials: false
+      - name: Check out PR integration candidate
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: merge-candidate
+          persist-credentials: false
+      - name: Verify exact checkout identities
+        shell: bash
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"
+          printf 'Exact source head: %s\n' "$EXPECTED_SOURCE_SHA"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            test "$(git -C merge-candidate rev-parse HEAD)" = "$GITHUB_SHA"
+            printf 'PR integration candidate: %s\n' "$GITHUB_SHA"
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Compile mode scripts
-        run: python -m compileall -q .claude/skills/juss-os/scripts
-      - name: Run conformance tests
-        working-directory: .claude/skills/juss-os/scripts
-        run: python -m unittest -v test_modes.py test_evidence_ledger.py test_receipt_integrity.py test_repo_reality.py
-      - name: Run receipt evidence-integrity regression tests
-        run: python -m unittest discover -s .claude/skills/tests -p 'test_*.py' -v
+      - name: Test exact source and distinct integration tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          verify_tree() (
+            cd "$1"
+            python -m compileall -q .claude/skills/juss-os/scripts
+            (cd .claude/skills/juss-os/scripts && python -m unittest -v test_modes.py test_evidence_ledger.py test_receipt_integrity.py test_repo_reality.py test_skill_refs.py)
+            python -m unittest discover -s .claude/skills/tests -p 'test_*.py' -v
+          )
+          verify_tree source
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            if [ "$(git -C source rev-parse HEAD^{tree})" = "$(git -C merge-candidate rev-parse HEAD^{tree})" ]; then
+              echo 'Integration candidate uses the identical tested Git tree.'
+            else
+              verify_tree merge-candidate
+            fi
+          fi

@@ -5,12 +5,10 @@ on:
   pull_request:
     branches:
       - main
+  # Revalidate the exact canonical source after every main update.
   push:
     branches:
       - main
-    paths:
-      - '.claude/skills/**'
-      - '.github/workflows/validate-skills.yml'
 
 permissions:
   contents: read
@@ -19,13 +17,38 @@ jobs:
   validate-af-skill:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Check out exact source head
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: source
+          persist-credentials: false
+      - name: Check out PR integration candidate
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: merge-candidate
+          persist-credentials: false
+      - name: Verify exact checkout identities
+        shell: bash
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"
+          printf 'Exact source head: %s\n' "$EXPECTED_SOURCE_SHA"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            test "$(git -C merge-candidate rev-parse HEAD)" = "$GITHUB_SHA"
+            printf 'PR integration candidate: %s\n' "$GITHUB_SHA"
+          fi
 
       - name: Validate Juss AF skill contract
         shell: bash
         run: |
           set -euo pipefail
+          verify_tree() (
+          cd "$1"
           python3 - <<'PY'
           from pathlib import Path
 
@@ -99,15 +122,59 @@ jobs:
 
           print('Juss AF skill contract: PASS')
           PY
+          )
+          verify_tree source
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            if [ "$(git -C source rev-parse HEAD^{tree})" = "$(git -C merge-candidate rev-parse HEAD^{tree})" ]; then
+              echo 'Integration candidate uses the identical tested Git tree.'
+            else
+              verify_tree merge-candidate
+            fi
+          fi
 
   validate-command-codex:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Check out exact source head
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: source
+          persist-credentials: false
+      - name: Check out PR integration candidate
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: merge-candidate
+          persist-credentials: false
+      - name: Verify exact checkout identities
+        shell: bash
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"
+          printf 'Exact source head: %s\n' "$EXPECTED_SOURCE_SHA"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            test "$(git -C merge-candidate rev-parse HEAD)" = "$GITHUB_SHA"
+            printf 'PR integration candidate: %s\n' "$GITHUB_SHA"
+          fi
 
-      - name: Validate Juss Command Codex contract
-        run: python3 -I .claude/skills/juss-command-codex/scripts/validate_codex.py
-
-      - name: Test Juss Command Codex rejection cases
-        run: python3 -I .claude/skills/juss-command-codex/scripts/test_validate_codex.py
+      - name: Test exact source and distinct integration tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          verify_tree() (
+            cd "$1"
+            python3 -I .claude/skills/juss-command-codex/scripts/validate_codex.py
+            python3 -I .claude/skills/juss-command-codex/scripts/test_validate_codex.py
+          )
+          verify_tree source
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            if [ "$(git -C source rev-parse HEAD^{tree})" = "$(git -C merge-candidate rev-parse HEAD^{tree})" ]; then
+              echo 'Integration candidate uses the identical tested Git tree.'
+            else
+              verify_tree merge-candidate
+            fi
+          fi
