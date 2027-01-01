@@ -165,42 +165,13 @@ async function github(env, resource) {
   }
   return response.json();
 }
-async function gitBlobSha(bytes) {
-  const header = new TextEncoder().encode(`blob ${bytes.byteLength}\0`);
-  const payload = new Uint8Array(header.byteLength + bytes.byteLength);
-  payload.set(header);
-  payload.set(bytes, header.byteLength);
-  const digest = await crypto.subtle.digest('SHA-1', payload);
-  return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, '0')).join('');
-}
-
-async function readTreeFile(env, file, repoSha) {
-  if (!FULL_SHA.test(file.sha || '') || !FULL_SHA.test(repoSha || '')) throw new ServiceError('invalid_source_blob_sha', 502);
-  const repo = normalizeGithubRepo(env.GITHUB_REPO);
-  if (repo === DEFAULT_REPO) {
-    const path = file.path.split('/').map(encodeURIComponent).join('/');
-    let response;
-    try {
-      response = await fetch(`https://raw.githubusercontent.com/${repo}/${repoSha}/${path}`, {
-        headers: { Accept: 'text/plain', 'User-Agent': 'juss-distribution-worker' }
-      });
-    } catch {
-      throw new ServiceError('github_raw_network_error', 502, { upstream_status: null });
-    }
-    if (!response.ok) throw new ServiceError(response.status === 404 ? 'source_revision_not_found' : 'github_raw_upstream_error', response.status === 404 ? 404 : 502, { upstream_status: response.status });
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > MAX_FILE_BYTES || await gitBlobSha(bytes) !== file.sha) throw new ServiceError('invalid_source_blob', 502);
-    try {
-      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } catch {
-      throw new ServiceError('invalid_source_blob', 502);
-    }
-  }
+async function readTreeFile(env, file) {
+  if (!FULL_SHA.test(file.sha || '')) throw new ServiceError('invalid_source_blob_sha', 502);
   const object = await github(env, `git/blobs/${file.sha}`);
-  if (object.encoding !== 'base64' || typeof object.content !== 'string' || object.size > MAX_FILE_BYTES) throw new ServiceError('invalid_source_blob', 502);
+  if (object.sha !== file.sha || object.encoding !== 'base64' || typeof object.content !== 'string') throw new ServiceError('invalid_source_blob', 502);
+  if (object.size > MAX_FILE_BYTES) throw new ServiceError('skill_file_too_large', 422);
   return asUtf8Base64(object.content);
 }
-
 async function sha256(text) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(bytes)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -368,7 +339,7 @@ export async function assembleSnapshot(env, ref = null) {
   // Concurrent but bounded GitHub reads; any source file failure prevents publication.
   for (let start = 0; start < allFiles.length; start += 8) {
     const chunk = allFiles.slice(start, start + 8);
-    const fetched = await Promise.all(chunk.map(f => readTreeFile(env, f, repoSha)));
+    const fetched = await Promise.all(chunk.map(f => readTreeFile(env, f)));
     chunk.forEach((f, i) => contents.set(f.path, fetched[i]));
   }
   const kernelGroup = groups.get('juss-os');
