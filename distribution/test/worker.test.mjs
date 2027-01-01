@@ -632,3 +632,42 @@ test('an aborted publication transaction leaves current, version and receipt unc
     assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
   } finally { globalThis.fetch = original; }
 });
+
+
+test('GitHub upstream failures expose only safe status diagnostics and retain no response body', async () => {
+  const env = makeEnv();
+  const original = globalThis.fetch;
+  const cases = [
+    { status: 401, headers: {}, code: 'github_auth_failed' },
+    { status: 403, headers: { 'x-ratelimit-remaining': '0', 'retry-after': '60' }, code: 'github_rate_limited' },
+    { status: 403, headers: {}, code: 'github_forbidden' },
+    { status: 429, headers: { 'retry-after': '60' }, code: 'github_rate_limited' },
+    { status: 503, headers: {}, code: 'github_upstream_error' }
+  ];
+  try {
+    for (const item of cases) {
+      globalThis.fetch = async () => new Response(JSON.stringify({ message: 'private upstream response must not be retained' }), {
+        status: item.status,
+        headers: item.headers
+      });
+      await assert.rejects(refreshCurrent(env), error => {
+        assert.equal(error.code, item.code);
+        assert.equal(error.details.upstream_status, item.status);
+        assert.equal(JSON.stringify(error.details).includes('private upstream response'), false);
+        assert.equal(JSON.stringify(error.details).includes('SECRET_GITHUB_AUTH'), false);
+        return true;
+      });
+      const degraded = await env.SKILL_CACHE.get('snapshot:degraded', 'json');
+      assert.equal(degraded.code, item.code);
+      assert.equal(degraded.details.upstream_status, item.status);
+    }
+    globalThis.fetch = async () => { throw new Error('private network exception text'); };
+    await assert.rejects(refreshCurrent(env), error => {
+      assert.equal(error.code, 'github_network_error');
+      assert.deepEqual(error.details, { upstream_status: null });
+      return true;
+    });
+  } finally {
+    globalThis.fetch = original;
+  }
+});
