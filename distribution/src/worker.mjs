@@ -19,6 +19,17 @@ export class ServiceError extends Error {
   }
 }
 
+function safeGithubDiagnostics(error) {
+  const details = error?.details;
+  if (!details || typeof details !== 'object') return null;
+  const safe = {};
+  if (details.upstream_status === null || Number.isInteger(details.upstream_status)) safe.upstream_status = details.upstream_status;
+  if (typeof details.rate_limit_remaining === 'string') safe.rate_limit_remaining = details.rate_limit_remaining;
+  if (typeof details.retry_after === 'string') safe.retry_after = details.retry_after;
+  if (typeof details.request_id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(details.request_id)) safe.request_id = details.request_id;
+  return Object.keys(safe).length ? safe : null;
+}
+
 function json(data, status = 200, options = {}) {
   const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...(options.headers || {}) };
   return new Response(JSON.stringify(data), { status, headers });
@@ -490,7 +501,11 @@ export class ReleaseCoordinator {
       if (fingerprint !== null && (!requestedSha || typeof fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(fingerprint))) throw new ServiceError('invalid_webhook_fingerprint', 400);
       return json(await this.publish(requestedSha, fingerprint));
     } catch (error) {
-      return json({ error: error instanceof ServiceError ? error.code : 'internal_error' }, error instanceof ServiceError ? error.status : 500);
+      const details = safeGithubDiagnostics(error);
+      return json({
+        error: error instanceof ServiceError ? error.code : 'internal_error',
+        ...(details ? { details } : {})
+      }, error instanceof ServiceError ? error.status : 500);
     }
   }
 }
@@ -503,7 +518,7 @@ async function coordinatorRequest(env, path, body) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   }));
   const result = await response.json();
-  if (!response.ok) throw new ServiceError(result.error || 'release_coordinator_failure', response.status);
+  if (!response.ok) throw new ServiceError(result.error || 'release_coordinator_failure', response.status, safeGithubDiagnostics({ details: result.details }));
   return result;
 }
 
