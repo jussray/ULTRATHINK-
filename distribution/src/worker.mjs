@@ -113,15 +113,36 @@ export function normalizeGithubRepo(value = DEFAULT_REPO) {
 async function github(env, resource) {
   const repo = normalizeGithubRepo(env.GITHUB_REPO);
   if (!env.GITHUB_TOKEN) throw new ServiceError('missing_github_token', 503);
-  const response = await fetch(`https://api.github.com/repos/${repo}/${resource}`, {
-    headers: {
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'juss-distribution-worker'
-    }
-  });
-  if (!response.ok) throw new ServiceError(response.status === 404 ? 'source_revision_not_found' : 'github_unavailable', response.status === 404 ? 404 : 502);
+  let response;
+  try {
+    response = await fetch(`https://api.github.com/repos/${repo}/${resource}`, {
+      headers: {
+        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'juss-distribution-worker'
+      }
+    });
+  } catch {
+    throw new ServiceError('github_network_error', 502, { upstream_status: null });
+  }
+  if (!response.ok) {
+    const status = response.status;
+    const remaining = response.headers.get('x-ratelimit-remaining');
+    const retryAfter = response.headers.get('retry-after');
+    const code = status === 401 ? 'github_auth_failed'
+      : status === 403 ? (remaining === '0' || retryAfter ? 'github_rate_limited' : 'github_forbidden')
+      : status === 429 ? 'github_rate_limited'
+      : status === 404 ? 'source_revision_not_found'
+      : status >= 500 ? 'github_upstream_error'
+      : 'github_unavailable';
+    throw new ServiceError(code, status === 404 ? 404 : 502, {
+      upstream_status: status,
+      rate_limit_remaining: remaining,
+      retry_after: retryAfter,
+      request_id: response.headers.get('x-github-request-id')
+    });
+  }
   return response.json();
 }
 
@@ -688,12 +709,12 @@ export default {
     catch (error) {
       const code = error instanceof ServiceError ? error.code : 'internal_error';
       const status = error instanceof ServiceError ? error.status : 500;
-      console.error('distribution request failure', code);
+      console.error('distribution request failure', code, error.details || null);
       return withCors(json({ error: code }, status), origin, env);
     }
   },
   async scheduled(_event, env) {
     try { await coordinateRefresh(env); }
-    catch (error) { console.error('distribution scheduled refresh failed', error.code || 'internal_error'); }
+    catch (error) { console.error('distribution scheduled refresh failed', error.code || 'internal_error', error.details || null); }
   }
 };
