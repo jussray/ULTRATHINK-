@@ -2,9 +2,10 @@ name: Juss distribution contract
 
 on:
   # Distribution validates the checked-out skill tree, not only Worker files.
+  # Run exact-head contracts on isolated repair branches without requiring a PR.
   push:
     branches:
-      - main
+      - '**'
   pull_request:
     branches:
       - main

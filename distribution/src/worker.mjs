@@ -112,16 +112,28 @@ export function normalizeGithubRepo(value = DEFAULT_REPO) {
 
 async function github(env, resource) {
   const repo = normalizeGithubRepo(env.GITHUB_REPO);
-  if (!env.GITHUB_TOKEN) throw new ServiceError('missing_github_token', 503);
-  const response = await fetch(`https://api.github.com/repos/${repo}/${resource}`, {
-    headers: {
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'juss-distribution-worker'
+  // This exact upstream is verified public. Read it without a secret token so
+  // an expired or over-scoped credential cannot break the hourly public sync.
+  // Every other repository remains credential-required and fail-closed.
+  const publicRead = repo.toLowerCase() === DEFAULT_REPO.toLowerCase();
+  if (!publicRead && !env.GITHUB_TOKEN) throw new ServiceError('missing_github_token', 503);
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'juss-distribution-worker'
+  };
+  if (!publicRead) headers.Authorization = `Bearer ${env.GITHUB_TOKEN}`;
+  const response = await fetch(`https://api.github.com/repos/${repo}/${resource}`, { headers });
+  if (!response.ok) {
+    const rateLimited = response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after');
+    if (response.status === 404) throw new ServiceError('source_revision_not_found', 404);
+    if (response.status === 401) throw new ServiceError('github_unauthorized', 502);
+    if (response.status === 403 || response.status === 429) {
+      throw new ServiceError(rateLimited ? 'github_rate_limited' : 'github_forbidden', 502);
     }
-  });
-  if (!response.ok) throw new ServiceError(response.status === 404 ? 'source_revision_not_found' : 'github_unavailable', response.status === 404 ? 404 : 502);
+    if (response.status >= 500) throw new ServiceError('github_server_unavailable', 502);
+    throw new ServiceError('github_unavailable', 502);
+  }
   return response.json();
 }
 

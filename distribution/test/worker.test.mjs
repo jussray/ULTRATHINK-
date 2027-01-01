@@ -632,3 +632,21 @@ test('an aborted publication transaction leaves current, version and receipt unc
     assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
   } finally { globalThis.fetch = original; }
 });
+
+
+test('public distribution source refreshes from the real pinned GitHub commit without a credential', async () => {
+  const env = makeEnv();
+  env.GITHUB_TOKEN = undefined;
+  env.GITHUB_REF = '66bc63c410fe65ef3bfdd978349441569a62738a';
+  const snapshot = await refreshCurrent(env);
+  assert.equal(snapshot.repo, 'jussray/ULTRATHINK-');
+  assert.equal(snapshot.repo_sha, '66bc63c410fe65ef3bfdd978349441569a62738a');
+  assert.ok(Object.keys(snapshot.skills).length > 0);
+});
+
+test('non-public distribution repositories still require a GitHub credential', async () => {
+  const env = makeEnv();
+  env.GITHUB_REPO = 'private-owner/private-repo';
+  env.GITHUB_TOKEN = undefined;
+  await assert.rejects(refreshCurrent(env), /missing_github_token/);
+});
