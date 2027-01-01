@@ -53,6 +53,8 @@ jobs:
             cd "$1"
             node --check distribution/src/worker.mjs
             npm --prefix distribution test
+            npm install --prefix distribution --no-save --no-package-lock --no-audit --no-fund wrangler@4.36.0
+            npm --prefix distribution run deploy:dry
           )
           verify_tree source
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
