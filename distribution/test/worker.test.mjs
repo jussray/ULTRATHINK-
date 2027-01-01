@@ -635,16 +635,19 @@ test('an aborted publication transaction leaves current, version and receipt unc
 
 
 test('GitHub upstream failures expose only safe status diagnostics and retain no response body', async () => {
+  const fixture = makeFixture();
   const env = makeEnv();
   const original = globalThis.fetch;
-  const cases = [
-    { status: 401, headers: {}, code: 'github_auth_failed' },
-    { status: 403, headers: { 'x-ratelimit-remaining': '0', 'retry-after': '60' }, code: 'github_rate_limited' },
-    { status: 403, headers: {}, code: 'github_forbidden' },
-    { status: 429, headers: { 'retry-after': '60' }, code: 'github_rate_limited' },
-    { status: 503, headers: {}, code: 'github_upstream_error' }
-  ];
   try {
+    globalThis.fetch = gitFetchFor(fixture);
+    await refreshCurrent(env);
+    const cases = [
+      { status: 401, headers: {}, code: 'github_auth_failed' },
+      { status: 403, headers: { 'x-ratelimit-remaining': '0', 'retry-after': '60' }, code: 'github_rate_limited' },
+      { status: 403, headers: {}, code: 'github_forbidden' },
+      { status: 429, headers: { 'retry-after': '60' }, code: 'github_rate_limited' },
+      { status: 503, headers: {}, code: 'github_upstream_error' }
+    ];
     for (const item of cases) {
       globalThis.fetch = async () => new Response(JSON.stringify({ message: 'private upstream response must not be retained' }), {
         status: item.status,
@@ -657,9 +660,10 @@ test('GitHub upstream failures expose only safe status diagnostics and retain no
         assert.equal(JSON.stringify(error.details).includes('SECRET_GITHUB_AUTH'), false);
         return true;
       });
-      const degraded = await env.SKILL_CACHE.get('snapshot:degraded', 'json');
-      assert.equal(degraded.code, item.code);
-      assert.equal(degraded.details.upstream_status, item.status);
+      const stale = await call(env, '/api/v1/skills');
+      assert.equal(stale.response.status, 200);
+      assert.equal(stale.response.headers.get('X-Distribution-State'), 'stale');
+      assert.equal(stale.json.repo_sha, FIRST);
     }
     globalThis.fetch = async () => { throw new Error('private network exception text'); };
     await assert.rejects(refreshCurrent(env), error => {
@@ -667,6 +671,9 @@ test('GitHub upstream failures expose only safe status diagnostics and retain no
       assert.deepEqual(error.details, { upstream_status: null });
       return true;
     });
+    const stale = await call(env, '/api/v1/skills');
+    assert.equal(stale.response.headers.get('X-Distribution-State'), 'stale');
+    assert.equal(stale.json.repo_sha, FIRST);
   } finally {
     globalThis.fetch = original;
   }
