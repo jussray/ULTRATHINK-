@@ -85,18 +85,10 @@ function signFounderFixture(fixture, env) {
   file.sha = gitBlobSha(file.content);
 }
 function gitFetchFor(fixture) {
-  fixture.rawBlobRequests = 0;
   fixture.unauthenticatedApiRequests = 0;
   return async function (input, init = {}) {
     const url = new URL(String(input));
     const authorization = init.headers?.Authorization || init.headers?.authorization;
-    if (url.hostname === 'raw.githubusercontent.com') {
-      fixture.rawBlobRequests += 1;
-      const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
-      const rawPath = parts.slice(3).join('/');
-      const blob = fixture.files.get(rawPath);
-      return blob ? new Response(blob.content, { status: 200 }) : new Response('Not found', { status: 404 });
-    }
     if (!authorization) fixture.unauthenticatedApiRequests += 1;
     if (authorization && fixture.rejectToken) return Response.json({ message: 'Bad credentials' }, { status: 401 });
     const route = url.pathname.replace('/repos/jussray/ULTRATHINK-/', '');
@@ -109,7 +101,7 @@ function gitFetchFor(fixture) {
     if (route.startsWith('git/trees/')) return Response.json({ tree: [...fixture.files.values()].map(({ path, sha, type }) => ({ path, sha, type })), truncated: false });
     if (route.startsWith('git/blobs/')) {
       const blob = [...fixture.files.values()].find(x => x.sha === route.slice('git/blobs/'.length));
-      if (blob) return Response.json({ encoding: 'base64', content: Buffer.from(blob.content).toString('base64'), size: Buffer.byteLength(blob.content) });
+      if (blob) return Response.json({ sha: blob.sha, encoding: 'base64', content: Buffer.from(blob.content).toString('base64'), size: Buffer.byteLength(blob.content) });
     }
     return Response.json({ message: 'Not found' }, { status: 404 });
   };
@@ -650,7 +642,7 @@ test('an aborted publication transaction leaves current, version and receipt unc
 });
 
 
-test('public repository refresh falls back from a rejected token and verifies pinned raw Git blobs', async () => {
+test('public repository refresh falls back from a rejected token and verifies pinned GitHub blobs', async () => {
   const fixture = makeFixture();
   fixture.rejectToken = true;
   const env = makeEnv();
@@ -659,11 +651,11 @@ test('public repository refresh falls back from a rejected token and verifies pi
   try {
     await refreshCurrent(env);
     assert.ok(fixture.unauthenticatedApiRequests >= 2);
-    assert.ok(fixture.rawBlobRequests > 0);
+    assert.ok(fixture.unauthenticatedApiRequests > 2);
     const inventory = await call(env, '/api/v1/skills');
     assert.equal(inventory.response.status, 200);
     assert.equal(inventory.json.repo_sha, FIRST);
-    assert.equal(inventory.response.headers.get('X-Distribution-State'), 'fresh');
+    assert.equal(inventory.response.headers.get('X-Distribution-State'), 'current');
   } finally {
     globalThis.fetch = original;
   }
