@@ -5,7 +5,6 @@ import worker, { parseFrontmatter, validateSkill, refreshCurrent, normalizeGithu
 
 const FIRST = 'f'.repeat(40);
 const SECOND = 'e'.repeat(40);
-const KERNEL_BLOB = 'a'.repeat(40);
 const TOKEN = 'test-client-token-abcdefghijklmnopqrstuvwxyz';
 const ADMIN = 'test-admin-token-abcdefghijklmnopqrstuvwxyz';
 const WEBHOOK = 'test-github-webhook-signing-key';
@@ -19,6 +18,7 @@ metadata:
 ---
 # Juss OS
 Current kernel must not silently promote approval into acceptance.`;
+const KERNEL_BLOB = gitBlobSha(kernel);
 const af = `---
 name: juss-af-skills-pack
 status: canonical-first-party
@@ -54,11 +54,15 @@ class KV {
   async list({ prefix }) { return { keys: [...this.records.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }; }
 }
 
+function gitBlobSha(content) {
+  const bytes = Buffer.from(content, 'utf8');
+  return createHash('sha1').update(`blob ${bytes.length}\\0`).update(bytes).digest('hex');
+}
+
 function makeFixture() {
   const files = new Map();
-  let idx = 1;
   function setFile(path, content, overrideSha = null) {
-    const sha = overrideSha || (idx++).toString(16).padStart(40, '0');
+    const sha = overrideSha || gitBlobSha(content);
     files.set(path, { path, sha, type: 'blob', content });
   }
   setFile('.claude/skills/juss-os/SKILL.md', kernel, KERNEL_BLOB);
@@ -78,11 +82,23 @@ function signFounderFixture(fixture, env) {
   const signature = sign('sha256', Buffer.from(message), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
   const file = fixture.files.get('.claude/skills/juss-os/references/acceptance.md');
   file.content += '\nFounder-Canonicalized: ' + timestamp + ' | v3.1.1 @ ' + KERNEL_BLOB + '\nFounder-Signature: ' + signature;
-  file.sha = 'd'.repeat(40);
+  file.sha = gitBlobSha(file.content);
 }
 function gitFetchFor(fixture) {
-  return async function (input) {
+  fixture.rawBlobRequests = 0;
+  fixture.unauthenticatedApiRequests = 0;
+  return async function (input, init = {}) {
     const url = new URL(String(input));
+    const authorization = init.headers?.Authorization || init.headers?.authorization;
+    if (url.hostname === 'raw.githubusercontent.com') {
+      fixture.rawBlobRequests += 1;
+      const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+      const rawPath = parts.slice(3).join('/');
+      const blob = fixture.files.get(rawPath);
+      return blob ? new Response(blob.content, { status: 200 }) : new Response('Not found', { status: 404 });
+    }
+    if (!authorization) fixture.unauthenticatedApiRequests += 1;
+    if (authorization && fixture.rejectToken) return Response.json({ message: 'Bad credentials' }, { status: 401 });
     const route = url.pathname.replace('/repos/jussray/ULTRATHINK-/', '');
     if (route.startsWith('commits/')) {
       const ref = route.slice('commits/'.length);
@@ -631,6 +647,43 @@ test('an aborted publication transaction leaves current, version and receipt unc
     assert.equal((await call(env, '/api/v1/skills')).json.repo_sha, SECOND);
     assert.equal((await call(env, '/api/v1/skills/juss-os/version/3.1.1')).json.repo_sha, SECOND);
   } finally { globalThis.fetch = original; }
+});
+
+
+test('public repository refresh falls back from a rejected token and verifies pinned raw Git blobs', async () => {
+  const fixture = makeFixture();
+  fixture.rejectToken = true;
+  const env = makeEnv();
+  const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await refreshCurrent(env);
+    assert.ok(fixture.unauthenticatedApiRequests >= 2);
+    assert.ok(fixture.rawBlobRequests > 0);
+    const inventory = await call(env, '/api/v1/skills');
+    assert.equal(inventory.response.status, 200);
+    assert.equal(inventory.json.repo_sha, FIRST);
+    assert.equal(inventory.response.headers.get('X-Distribution-State'), 'fresh');
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('private repository refresh still requires an authenticated GitHub token', async () => {
+  const fixture = makeFixture();
+  const env = makeEnv();
+  env.GITHUB_REPO = 'private-owner/private-repo';
+  env.GITHUB_TOKEN = '';
+  const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await assert.rejects(refreshCurrent(env), error => {
+      assert.equal(error.code, 'missing_github_token');
+      return true;
+    });
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 
