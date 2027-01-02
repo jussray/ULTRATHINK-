@@ -19,6 +19,7 @@ This skill is the law/runtime-governance layer. It does not replace executors:
 - `/l99` — trust/evidence lens
 - `/superthink` — deeper 5W1H/OODA/L99 reasoning and adversarial verification, with no authority expansion
 - `/superspeed` — narrow, efficient inspect/repair/verify loop; speed never skips evidence or founder gates
+- `/makeover` — product-specific modernization using existing assets, routes, identity, and Playwright proof; never flattens product boundaries
 - `/truthmode` — first-class evidence baseline and runtime attribution verifier
 - `/confess` — first-class agent self-audit for epistemic/lifecycle overclaim
 - `reasoning-stack` — OODA, Socratic, MoSCoW, 80/20, Lindy twin, Redteam twin, L99, 5W1H
