@@ -28,5 +28,38 @@
       "execution_allowed": false
     }
   },
-  "runtime_truth": "Public command identifiers are not proof of private catalog availability, runtime activation, or execution authority."
+  "runtime_truth": {
+    "registry_role": "machine-checked command-to-skill contract; not proof of runtime activation"
+  },
+  "killswitches": {
+    "global_founder_stop": {
+      "default": "denied",
+      "agent_may_reset": false
+    },
+    "project_stop": {
+      "default": "denied",
+      "agent_may_reset": false
+    },
+    "provider_stop": {
+      "default": "denied",
+      "agent_may_reset": false
+    },
+    "action_stop": {
+      "default": "denied",
+      "agent_may_reset": false
+    },
+    "money_movement": {
+      "default": "denied",
+      "founder_override": false,
+      "agent_may_reset": false
+    },
+    "human_impact": {
+      "default": "escalate",
+      "agent_may_reset": false
+    },
+    "merge_deploy_publish_dns_live_state": {
+      "default": "denied",
+      "agent_may_reset": false
+    }
+  }
 }
