@@ -1,4 +1,4 @@
-name: Validate Makeover skill
+name: Validate Makeover skill and command registry
 
 on:
   pull_request:
@@ -10,31 +10,62 @@ permissions:
   contents: read
 
 jobs:
-  validate-makeover:
+  validate-os-command-registry:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Validate Makeover skill and kernel registration
+      - name: Validate all first-class command registrations and authority invariants
         run: |
           set -euo pipefail
           python3 - <<'PY'
+          import json
           from pathlib import Path
-          skill = Path('.claude/skills/makeover/SKILL.md')
-          agents = Path('AGENTS.md')
-          kernel = Path('.claude/skills/juss-os/SKILL.md')
-          for path in (skill, agents, kernel):
-              if not path.is_file():
-                  raise SystemExit(f'missing {path}')
-          body = skill.read_text(encoding='utf-8')
-          for phrase in ('name: makeover', '/makeover', 'Founder STOP', 'No agent may move anyone', 'Playwright', 'REALITY / FIX / PROOF'):
-              if phrase not in body:
-                  raise SystemExit(f'missing Makeover requirement: {phrase}')
-          if '/makeover' not in agents.read_text(encoding='utf-8'):
-              raise SystemExit('AGENTS.md missing /makeover')
-          if '/makeover' not in kernel.read_text(encoding='utf-8'):
-              raise SystemExit('Juss OS kernel missing /makeover')
-          print('Makeover skill contract: PASS')
+
+          registry_path = Path('os/ultrathink-command-registry.json')
+          agents_path = Path('AGENTS.md')
+          kernel_path = Path('.claude/skills/juss-os/SKILL.md')
+          if not all(path.is_file() for path in (registry_path, agents_path, kernel_path)):
+              raise SystemExit('missing command registry, AGENTS.md, or Juss OS kernel')
+
+          registry = json.loads(registry_path.read_text(encoding='utf-8'))
+          commands = registry.get('commands', {})
+          expected = {
+              '/superthink': '.claude/skills/superthink/SKILL.md',
+              '/superspeed': '.claude/skills/superspeed/SKILL.md',
+              '/makeover': '.claude/skills/makeover/SKILL.md',
+          }
+          agents = agents_path.read_text(encoding='utf-8')
+          kernel = kernel_path.read_text(encoding='utf-8')
+          for command, skill_path in expected.items():
+              entry = commands.get(command)
+              if not entry or entry.get('runtime_skill') != skill_path:
+                  raise SystemExit(f'{command}: registry entry missing or path mismatch')
+              if not Path(skill_path).is_file():
+                  raise SystemExit(f'{command}: skill file missing: {skill_path}')
+              body = Path(skill_path).read_text(encoding='utf-8')
+              if command not in body or command not in agents or command not in kernel:
+                  raise SystemExit(f'{command}: skill, AGENTS.md, and kernel registration must agree')
+              if not entry.get('mission') or not entry.get('frameworks') or not entry.get('prompt_pack'):
+                  raise SystemExit(f'{command}: missing repo-specific mission/framework/prompt pack')
+
+          switches = registry.get('killswitches', {})
+          required = ('global_founder_stop', 'project_stop', 'provider_stop', 'action_stop',
+                      'money_movement', 'human_impact', 'merge_deploy_publish_dns_live_state')
+          for name in required:
+              item = switches.get(name)
+              if not item or item.get('agent_may_reset') is not False:
+                  raise SystemExit(f'{name}: missing or agent-resettable killswitch contract')
+          money = switches['money_movement']
+          if money.get('default') != 'denied' or money.get('founder_override') is not False:
+              raise SystemExit('money movement must be permanently denied without founder override')
+          if switches['human_impact'].get('default') != 'escalate':
+              raise SystemExit('human-impact decisions must escalate to the founder')
+          if switches['merge_deploy_publish_dns_live_state'].get('default') != 'denied':
+              raise SystemExit('promotion and live-state actions must fail closed')
+          if registry.get('runtime_truth', {}).get('registry_role') != 'machine-checked command-to-skill contract; not proof of runtime activation':
+              raise SystemExit('runtime truth must explicitly avoid claiming activation from registry presence')
+          print('ULTRATHINK command registry and authority contract: PASS')
           PY
