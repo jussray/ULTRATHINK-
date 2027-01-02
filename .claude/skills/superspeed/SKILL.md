@@ -3,6 +3,8 @@ name: superspeed
 description: Public command registration for bounded execution planning and proof review. Detailed operating methods remain private.
 version: 1.0.0
 owner: Juss
+metadata:
+  parent: juss-os
 ---
 
 # /superspeed
