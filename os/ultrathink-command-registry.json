@@ -3,23 +3,30 @@
   "product": {
     "name": "ULTRATHINK",
     "repository": "jussray/ULTRATHINK-",
-    "profile_catalog": "private-founder-controlled"
+    "purpose": "Public command interface only; detailed founder-owned profiles remain private.",
+    "profile": "public-command-interface",
+    "default_mode": "superthink",
+    "write_owner": "founder-controlled"
   },
-  "public_commands": [
-    "/superthink",
-    "/superspeed",
-    "/makeover"
-  ],
-  "private_catalog": {
-    "repository": "jussray/fastlane",
-    "visibility": "private",
-    "contains": "project-specific operating details"
-  },
-  "authority": {
-    "execution_allowed": false,
-    "money_movement": "permanently-prohibited",
-    "human_impact": "founder-decision",
-    "promotion": "exact-founder-approval-required"
+  "commands": {
+    "/superthink": {
+      "runtime_skill": ".claude/skills/superthink/SKILL.md",
+      "public_description": "Strategic review command identifier.",
+      "private_profile_required": true,
+      "execution_allowed": false
+    },
+    "/superspeed": {
+      "runtime_skill": ".claude/skills/superspeed/SKILL.md",
+      "public_description": "Bounded verification-planning command identifier.",
+      "private_profile_required": true,
+      "execution_allowed": false
+    },
+    "/makeover": {
+      "runtime_skill": ".claude/skills/makeover/SKILL.md",
+      "public_description": "Product-experience review command identifier.",
+      "private_profile_required": true,
+      "execution_allowed": false
+    }
   },
   "runtime_truth": "Public command identifiers are not proof of private catalog availability, runtime activation, or execution authority."
 }
