@@ -84,6 +84,7 @@ function normalizedVersion(front) {
 function normalizedStatus(front) {
   const raw = String(front.status || front.metadata?.status || 'draft').toLowerCase();
   if (raw === 'canonical' || raw === 'canonical-first-party') return raw;
+  if (raw === 'public-command-interface-only') return 'draft';
   if (raw.includes('draft') || raw.includes('merge-approved') || raw === '') return 'draft';
   throw new ServiceError('invalid_skill_status', 422);
 }
