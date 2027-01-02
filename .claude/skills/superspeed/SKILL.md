@@ -1,16 +1,21 @@
 ---
 name: superspeed
-description: Public command identifier for a private founder-controlled execution-acceleration OS.
+description: Public command registration for bounded execution planning and proof review. Detailed operating methods remain private.
 version: 1.0.0
 owner: Juss
 ---
 
 # /superspeed
 
-This public file registers the command name only.
+Public command identifier only.
 
-- Detailed project-specific tiers, frameworks, prompts, skills, and methods remain in the private founder-controlled catalog.
-- Execution is not authorized by command invocation.
-- If the private catalog is unavailable, remain read-only and report that limitation.
-- Founder STOP/revocation and exact-target approval gates remain in force.
-- No public file may reveal private project profiles or unpublished operating methods.
+- Purpose: request a concise blocker, dependency, and verification status.
+- Private profile: detailed tiers, frameworks, parallel-work rules, prompts, and repository-specific methods are maintained in the private founder-controlled source.
+- Execution: `executionAllowed: false`.
+- Fallback: if the authorized private profile is unavailable, remain read-only.
+- Authority: speed never bypasses checks, review, founder approvals, or product-local safeguards.
+- Evidence: queued, skipped, cancelled, stale, mocked, or incomplete checks are not passes.
+- Stop: founder STOP/revocation takes precedence.
+
+## Definition of done
+The command is discoverable and non-authorizing; private prompts and methods are not included in this public file.
