@@ -222,7 +222,8 @@ jobs:
               if not path.is_file():
                   raise SystemExit(f"missing skill: {path}")
               text = path.read_text(encoding="utf-8")
-              if not text.startswith("---\\n") or f"name: {name}\\n" not in text.split("---", 2)[1]:
+              lines = text.splitlines()
+              if not lines or lines[0] != "---" or f"name: {name}" not in lines[1:8]:
                   raise SystemExit(f"invalid frontmatter: {path}")
               for phrase in contract["required"]:
                   if phrase not in text:
