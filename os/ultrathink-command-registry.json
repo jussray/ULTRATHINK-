@@ -3,105 +3,23 @@
   "product": {
     "name": "ULTRATHINK",
     "repository": "jussray/ULTRATHINK-",
-    "purpose": "Founder-governed reasoning and execution kernel for the Juss & Co portfolio",
-    "profile": "reasoning-and-governance",
-    "default_mode": "superthink",
-    "write_owner": "one-per-repository-branch-task"
+    "profile_catalog": "private-founder-controlled"
   },
-  "commands": {
-    "/superthink": {
-      "runtime_skill": ".claude/skills/superthink/SKILL.md",
-      "tier": "S3",
-      "mission": "Deep causal reasoning, 5W1H, OODA, L99, and adversarial falsification",
-      "frameworks": ["5W1H", "OODA", "L99", "Lindy", "Redteam-I", "Redteam-II", "Truthmode", "Confess"],
-      "prompt_pack": ["frame", "hypothesize", "falsify", "decide", "handoff"],
-      "write_authority": "none-by-default"
-    },
-    "/superspeed": {
-      "runtime_skill": ".claude/skills/superspeed/SKILL.md",
-      "tier": "S2",
-      "mission": "Shortest safe path from verified cause to exact-head proof",
-      "frameworks": ["OODA", "80-20", "GoalFix", "RegressionGuard", "ExactHeadProof"],
-      "prompt_pack": ["inspect", "prioritize", "repair", "verify", "receipt"],
-      "write_authority": "bounded-reversible-current-turn-only"
-    },
-    "/makeover": {
-      "runtime_skill": ".claude/skills/makeover/SKILL.md",
-      "tier": "S1-S5",
-      "mission": "Modernize ULTRATHINK's own developer experience, command discoverability, documentation, and verification without changing product boundaries",
-      "frameworks": ["Identity", "Journey", "Continuity", "Quality", "Differentiation", "Evidence", "OODA"],
-      "prompt_pack": ["audit", "design", "build", "verify", "redteam", "handoff"],
-      "write_authority": "bounded-reversible-current-turn-only"
-    }
+  "public_commands": [
+    "/superthink",
+    "/superspeed",
+    "/makeover"
+  ],
+  "private_catalog": {
+    "repository": "jussray/fastlane",
+    "visibility": "private",
+    "contains": "project-specific operating details"
   },
-  "tiers": {
-    "S0": "read-only discovery; no writes",
-    "S1": "architecture and acceptance design; no writes",
-    "S2": "bounded reversible source edits and focused tests on an authorized branch",
-    "S3": "adversarial review and evidence challenge; no authority expansion",
-    "S4": "exact-head CI, regression and required Playwright verification",
-    "S5": "founder decision packet; no self-approval or promotion"
+  "authority": {
+    "execution_allowed": false,
+    "money_movement": "permanently-prohibited",
+    "human_impact": "founder-decision",
+    "promotion": "exact-founder-approval-required"
   },
-  "killswitches": {
-    "global_founder_stop": {
-      "owner": "founder",
-      "default": "armed",
-      "effect": "deny_new_writes_and_external_actions",
-      "agent_may_reset": false
-    },
-    "project_stop": {
-      "owner": "founder",
-      "default": "armed",
-      "effect": "deny_actions_for_this_repository",
-      "agent_may_reset": false
-    },
-    "provider_stop": {
-      "owner": "founder",
-      "default": "armed",
-      "effect": "deny_actions_for_this_provider",
-      "agent_may_reset": false
-    },
-    "action_stop": {
-      "owner": "founder",
-      "default": "armed",
-      "effect": "deny_the_named_action",
-      "agent_may_reset": false
-    },
-    "money_movement": {
-      "owner": "permanent-policy",
-      "default": "denied",
-      "effect": "deny_all_agent_initiated_money_movement",
-      "agent_may_reset": false,
-      "founder_override": false
-    },
-    "human_impact": {
-      "owner": "founder",
-      "default": "escalate",
-      "effect": "no_agent_decision_or_execution",
-      "agent_may_reset": false
-    },
-    "merge_deploy_publish_dns_live_state": {
-      "owner": "founder",
-      "default": "denied",
-      "effect": "require_exact_current_turn_target_approval",
-      "agent_may_reset": false
-    }
-  },
-  "runtime_truth": {
-    "claude_code": "skill-discovery-by-repository-path; confirm the active session loaded the current file",
-    "chatgpt": "manual project/custom-instruction or attached-skill loading; no shell command is implied",
-    "cowork": "load from the skill library and verify availability in the active session",
-    "other_providers": "explicitly load the skill; capability and command invocation remain provider-specific",
-    "registry_role": "machine-checked command-to-skill contract; not proof of runtime activation"
-  },
-  "acceptance": {
-    "require_skill_file_for_each_command": true,
-    "require_agent_index_registration": true,
-    "require_kernel_registration": true,
-    "require_negative_path_tests_for_enforced_killswitches": true,
-    "require_exact_head_ci": true,
-    "require_playwright_for_ui_changes": true,
-    "prohibited_states_are_not_passes": ["queued", "cancelled", "skipped", "stale", "missing"],
-    "merge_or_production_promotion": "separate-founder-approval-required"
-  }
+  "runtime_truth": "Public command identifiers are not proof of private catalog availability, runtime activation, or execution authority."
 }
