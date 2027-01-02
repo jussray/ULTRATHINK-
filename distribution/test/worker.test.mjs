@@ -723,3 +723,23 @@ test('GitHub upstream failures expose only safe status diagnostics and retain no
     globalThis.fetch = original;
   }
 });
+
+
+test('a rejected token for a private repository never retries without credentials', async () => {
+  const fixture = makeFixture();
+  fixture.rejectToken = true;
+  const env = makeEnv();
+  env.GITHUB_REPO = 'private-owner/private-repo';
+  const original = globalThis.fetch;
+  globalThis.fetch = gitFetchFor(fixture);
+  try {
+    await assert.rejects(refreshCurrent(env), error => {
+      assert.equal(error.code, 'github_auth_failed');
+      assert.equal(error.details.upstream_status, 401);
+      return true;
+    });
+    assert.equal(fixture.unauthenticatedApiRequests, 0);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
