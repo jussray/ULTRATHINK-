@@ -1,49 +1,26 @@
-# AGENTS.md: ULTRATHINK entry contract
+# ULTRATHINK — public command entry contract
 
-Applies to every agent working in this repository, on any runtime: Claude Code, Cowork, Claude chat, ChatGPT, Muse, DeepSeek and Perplexity.
+This repository's public surface exposes command identifiers only. The detailed founder-owned operating kernel, project-specific prompts, frameworks, tiers, and private skills remain in the private founder-controlled source.
 
-## Read order
-1. This file. Claude Code also reads `CLAUDE.md`, which adds only Claude Code specifics.
-2. `.claude/skills/juss-os/SKILL.md`, then `references/os.md`, `runtime-first-class.md` and `acceptance.md`.
-3. The target repository's own agent docs (`CLAUDE.md`, `AGENTS.md`, `.claude/`). Stricter rules win.
-4. Only the specialized skill whose job applies.
+## Public command identifiers
 
-Never ask the founder to restate any of these files.
+- `/superthink`: strategic review entry point.
+- `/superspeed`: bounded status and verification-planning entry point.
+- `/makeover`: product-experience review entry point.
 
-## Skills in this repository
+These names do not grant execution authority. If the authorized private profile is unavailable, remain read-only and state that limitation.
 
-| Skill | Trigger(s) | Owns | Status |
-| --- | --- | --- | --- |
-| `juss-os` | none (kernel) | authority, evidence, gates, receipts | on main |
-| `futureyou-me-v10` | `/futureyou`, `/intent`, `/handoff` | intake, routing, 5W1H, Attack Ten taxonomy, handoff receipt, approval scope | open draft PR #5, not on main |
-| `godmode-devil-ultrathink` | `/godmode`, `/devil` | challenge, fix, verify, commit with evidence | on main (PR #7, merged 2026-10-22) |
-| `superthink` | `/superthink` | deeper 5W1H/OODA/L99 reasoning, bounded hypotheses, adversarial verification | open draft PR #19, not on main |
-| `superspeed` | `/superspeed` | fast path to proof, safe parallel reads, narrow reversible repair, complete verification | open draft PR #19, not on main |
-| `makeover` | `/makeover` | product-specific modernization using existing assets, routes, identity, and real-path proof | open draft PR #19, not on main |
-| `juss-command-codex` | `/swot` to `/codereview`, `/attack`, `/5w1h` | named one-shot command specs | open PR #4, not on main |
-| `confess`, `truthmode`, `reasoning-stack`, `juss-af-skills-pack` | see each file | self-audit, evidence, decision lenses, creative module | on main |
+## Non-negotiable boundaries
 
-Bare `ULTRATHINK` is kernel-owned. No skill other than `juss-os` claims it.
+- No agent may move anyone's money.
+- Human-impacting decisions remain with the relevant human authority.
+- No merge, deployment, publication, external communication, provider mutation, or destructive action is authorized by a command name or skill file.
+- Founder STOP/revocation takes precedence and cannot be reset by an agent.
+- Keep private project names, prompts, methods, unpublished materials, credentials, and user data out of public output.
+- Use non-secret repository, branch, commit, workflow, and deployment identifiers for evidence.
+- Never claim runtime adoption from a file being present.
+- Skipped, cancelled, queued, stale, wrong-SHA, or incomplete evidence is not a pass.
 
-## Approvals
-Read the Resuming section of `futureyou-me-v10` before any push, PR, merge, deploy or publish. Approval scope is defined there, not here.
+## Verification truth
 
-## Runtime adapters
-
-| Runtime | How a skill is loaded | Shell, git and network | Proof an agent may claim |
-| --- | --- | --- | --- |
-| Claude Code | Skills under `.claude/skills/` are read when the repository is open. Confirm per session. | Shell, git and `gh` in a repository session | local command output, CI and PR readback |
-| Cowork | Add the `SKILL.md` to the Cowork skill library. Loading mechanics UNKNOWN in this session; confirm in the product. | Unknown per session. Check before claiming a command ran. | only what the session actually ran; otherwise UNVERIFIED |
-| Claude chat | Attach the `SKILL.md` to a project, or paste it as the project instruction | none by default | reply text only |
-| ChatGPT | Paste as custom instructions, or attach as a knowledge file | code execution only where enabled | reply text; command output only where actually run |
-| Muse, DeepSeek, Perplexity | Paste as the system or project instruction | Unknown. Check before claiming. | reply text only |
-
-## Runtime rules (every runtime)
-1. If a tool a step needs is absent, say so and mark the proof UNVERIFIED or BLOCKED. Never write "passing".
-2. Write receipts where the runtime can write them. Where it cannot, put the receipt in the reply and mark it NOT PERSISTED.
-3. A refused push produces the patch in the reply, marked PUSH BLOCKED.
-4. Keep one installed copy of each skill per runtime. A copy that disagrees with the repository is stale, and the repository wins.
-
-## Keeping this file true
-- A skill's status becomes "on main" only after its PR merges, and that merge must be approved on the exact PR and head.
-- Re-check every status against GitHub before editing this table.
+Separate source presence, test results, browser behavior, runtime state, deployment state, and real user outcomes. UI changes require exact-head Playwright evidence. This file is not evidence of runtime activation.
