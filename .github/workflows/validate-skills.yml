@@ -178,3 +178,61 @@ jobs:
               verify_tree merge-candidate
             fi
           fi
+
+  validate-superthink-superspeed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out exact source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: source
+          persist-credentials: false
+      - name: Validate both command skill contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd source
+          python3 - <<'PY'
+          from pathlib import Path
+
+          expected = {
+              "superthink": {
+                  "trigger": "/superthink",
+                  "required": [
+                      "5W1H", "OODA", "L99", "Red Team I", "Red Team II",
+                      "at most three", "Founder approval cannot override this",
+                      "Founder STOP", "raw cookies", "REALITY / FIX / PROOF",
+                  ],
+              },
+              "superspeed": {
+                  "trigger": "/superspeed",
+                  "required": [
+                      "one write owner", "cheapest valid check first",
+                      "Playwright", "Skipped, cancelled, queued",
+                      "Agents never move anyone's money",
+                      "Founder STOP", "raw cookies",
+                      "REALITY / FIX / PROOF",
+                  ],
+              },
+          }
+
+          for name, contract in expected.items():
+              path = Path(f".claude/skills/{name}/SKILL.md")
+              if not path.is_file():
+                  raise SystemExit(f"missing skill: {path}")
+              text = path.read_text(encoding="utf-8")
+              if not text.startswith("---\\n") or f"name: {name}\\n" not in text.split("---", 2)[1]:
+                  raise SystemExit(f"invalid frontmatter: {path}")
+              for phrase in contract["required"]:
+                  if phrase not in text:
+                      raise SystemExit(f"{name}: missing contract phrase: {phrase}")
+
+          agents = Path("AGENTS.md").read_text(encoding="utf-8")
+          kernel = Path(".claude/skills/juss-os/SKILL.md").read_text(encoding="utf-8")
+          for command in ("/superthink", "/superspeed"):
+              if command not in agents or command not in kernel:
+                  raise SystemExit(f"command not registered in AGENTS/kernel: {command}")
+
+          print("Superthink/Superspeed skill contracts: PASS")
+          PY
