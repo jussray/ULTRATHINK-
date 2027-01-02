@@ -17,7 +17,7 @@ Never ask the founder to restate any of these files.
 | `juss-os` | none (kernel) | authority, evidence, gates, receipts | on main |
 | `futureyou-me-v10` | `/futureyou`, `/intent`, `/handoff` | intake, routing, 5W1H, Attack Ten taxonomy, handoff receipt, approval scope | open draft PR #5, not on main |
 | `godmode-devil-ultrathink` | `/godmode`, `/devil` | challenge, fix, verify, commit with evidence | on main (PR #7, merged 2026-10-22) |
-| `superthink` | `/superthink` | deeper 5W1H/OODA/L99 reasoning, bounded hypotheses, adversarial verification | open draft PR (this branch), not on main |
+| `superthink` | `/superthink` | deeper 5W1H/OODA/L99 reasoning, bounded hypotheses, adversarial verification | open draft PR #19, not on main |
 | `superspeed` | `/superspeed` | fast path to proof, safe parallel reads, narrow reversible repair, complete verification | open draft PR (this branch), not on main |
 | `juss-command-codex` | `/swot` to `/codereview`, `/attack`, `/5w1h` | named one-shot command specs | open PR #4, not on main |
 | `confess`, `truthmode`, `reasoning-stack`, `juss-af-skills-pack` | see each file | self-audit, evidence, decision lenses, creative module | on main |
