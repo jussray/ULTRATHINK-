@@ -1,0 +1,40 @@
+name: Validate Makeover skill
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-makeover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Validate Makeover skill and kernel registration
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          skill = Path('.claude/skills/makeover/SKILL.md')
+          agents = Path('AGENTS.md')
+          kernel = Path('.claude/skills/juss-os/SKILL.md')
+          for path in (skill, agents, kernel):
+              if not path.is_file():
+                  raise SystemExit(f'missing {path}')
+          body = skill.read_text(encoding='utf-8')
+          for phrase in ('name: makeover', '/makeover', 'Founder STOP', 'No agent may move anyone', 'Playwright', 'REALITY / FIX / PROOF'):
+              if phrase not in body:
+                  raise SystemExit(f'missing Makeover requirement: {phrase}')
+          if '/makeover' not in agents.read_text(encoding='utf-8'):
+              raise SystemExit('AGENTS.md missing /makeover')
+          if '/makeover' not in kernel.read_text(encoding='utf-8'):
+              raise SystemExit('Juss OS kernel missing /makeover')
+          print('Makeover skill contract: PASS')
+          PY
