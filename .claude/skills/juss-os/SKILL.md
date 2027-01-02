@@ -17,6 +17,8 @@ This skill is the law/runtime-governance layer. It does not replace executors:
 - `/goalfix` (and `/fixfast`, `/repair-verify-merge`) — repairs broken things
 - `/founderOS` — new work and upstream intent
 - `/l99` — trust/evidence lens
+- `/superthink` — deeper 5W1H/OODA/L99 reasoning and adversarial verification, with no authority expansion
+- `/superspeed` — narrow, efficient inspect/repair/verify loop; speed never skips evidence or founder gates
 - `/truthmode` — first-class evidence baseline and runtime attribution verifier
 - `/confess` — first-class agent self-audit for epistemic/lifecycle overclaim
 - `reasoning-stack` — OODA, Socratic, MoSCoW, 80/20, Lindy twin, Redteam twin, L99, 5W1H
