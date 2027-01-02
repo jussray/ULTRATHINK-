@@ -3,6 +3,8 @@ name: superthink
 description: Public command registration for founder-owned strategic review. Detailed operating methods remain private.
 version: 1.0.0
 owner: Juss
+metadata:
+  parent: juss-os
 ---
 
 # /superthink
