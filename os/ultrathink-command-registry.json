@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0.0",
+  "product": {
+    "name": "ULTRATHINK",
+    "repository": "jussray/ULTRATHINK-",
+    "purpose": "Public command interface only; detailed founder-owned profiles remain private.",
+    "profile": "public-command-interface",
+    "default_mode": "superthink",
+    "write_owner": "founder-controlled"
+  },
+  "commands": {
+    "/superthink": {
+      "runtime_skill": ".claude/skills/superthink/SKILL.md",
+      "public_description": "Strategic review command identifier.",
+      "private_profile_required": true,
+      "execution_allowed": false
+    },
+    "/superspeed": {
+      "runtime_skill": ".claude/skills/superspeed/SKILL.md",
+      "public_description": "Bounded verification-planning command identifier.",
+      "private_profile_required": true,
+      "execution_allowed": false
+    },
+    "/makeover": {
+      "runtime_skill": ".claude/skills/makeover/SKILL.md",
+      "public_description": "Product-experience review command identifier.",
+      "private_profile_required": true,
+      "execution_allowed": false
+    }
+  },
+  "runtime_truth": {
+    "registry_role": "machine-checked command-to-skill contract; not proof of runtime activation"
+  },
+  "killswitches": {
+    "global_founder_stop": {
+      "default": "denied",
+      "agent_may_reset": false
+    },
+    "project_stop": {
+      "default": "denied",
+      "agent_may_reset": false
+    },
+    "provider_stop": {
+      "default": "denied",
+      "agent_may_reset": false
+    },
+    "action_stop": {
+      "default": "denied",
+      "agent_may_reset": false
+    },
+    "money_movement": {
+      "default": "denied",
+      "founder_override": false,
+      "agent_may_reset": false
+    },
+    "human_impact": {
+      "default": "escalate",
+      "agent_may_reset": false
+    },
+    "merge_deploy_publish_dns_live_state": {
+      "default": "denied",
+      "agent_may_reset": false
+    }
+  }
+}

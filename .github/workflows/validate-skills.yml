@@ -178,3 +178,46 @@ jobs:
               verify_tree merge-candidate
             fi
           fi
+
+  validate-superthink-superspeed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out exact source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: source
+          persist-credentials: false
+      - name: Validate public command stubs and private-profile boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd source
+          python3 - <<'PY'
+          from pathlib import Path
+
+          expected = {
+              "superthink": "/superthink",
+              "superspeed": "/superspeed",
+              "makeover": "/makeover",
+          }
+          for name, command in expected.items():
+              path = Path(f".claude/skills/{name}/SKILL.md")
+              if not path.is_file():
+                  raise SystemExit(f"missing public command stub: {path}")
+              text = path.read_text(encoding="utf-8")
+              lines = text.splitlines()
+              if not lines or lines[0] != "---" or f"name: {name}" not in lines[1:8]:
+                  raise SystemExit(f"invalid public stub frontmatter: {path}")
+              for phrase in (command, "executionAllowed: false", "private founder-controlled source", "Definition of done"):
+                  if phrase not in text:
+                      raise SystemExit(f"{name}: missing public boundary phrase: {phrase}")
+
+          agents = Path("AGENTS.md").read_text(encoding="utf-8")
+          kernel = Path(".claude/skills/juss-os/SKILL.md").read_text(encoding="utf-8")
+          for command in expected.values():
+              if command not in agents or command not in kernel:
+                  raise SystemExit(f"command not registered in public AGENTS/kernel: {command}")
+
+          print("Public command stubs and private-profile boundary: PASS")
+          PY

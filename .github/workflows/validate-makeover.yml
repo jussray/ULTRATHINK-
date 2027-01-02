@@ -1,0 +1,64 @@
+name: Validate public command registry and authority boundary
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-public-command-registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Validate public command interface only
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          registry = json.loads(Path('os/ultrathink-command-registry.json').read_text(encoding='utf-8'))
+          agents = Path('AGENTS.md').read_text(encoding='utf-8')
+          kernel = Path('.claude/skills/juss-os/SKILL.md').read_text(encoding='utf-8')
+          expected = {
+              '/superthink': '.claude/skills/superthink/SKILL.md',
+              '/superspeed': '.claude/skills/superspeed/SKILL.md',
+              '/makeover': '.claude/skills/makeover/SKILL.md',
+          }
+          commands = registry.get('commands', {})
+          for command, skill_path in expected.items():
+              entry = commands.get(command)
+              if not entry or entry.get('runtime_skill') != skill_path:
+                  raise SystemExit(f'{command}: missing public command registration')
+              if entry.get('execution_allowed') is not False or entry.get('private_profile_required') is not True:
+                  raise SystemExit(f'{command}: public command must remain non-authorizing and private-profile-bound')
+              body = Path(skill_path).read_text(encoding='utf-8')
+              if command not in body or 'executionAllowed: false' not in body:
+                  raise SystemExit(f'{command}: public stub missing command or authority boundary')
+              if command not in agents or command not in kernel:
+                  raise SystemExit(f'{command}: AGENTS/kernel registration mismatch')
+          switches = registry.get('killswitches', {})
+          required = ('global_founder_stop', 'project_stop', 'provider_stop', 'action_stop',
+                      'money_movement', 'human_impact', 'merge_deploy_publish_dns_live_state')
+          for name in required:
+              item = switches.get(name)
+              if not item or item.get('agent_may_reset') is not False:
+                  raise SystemExit(f'{name}: missing or agent-resettable killswitch')
+          money = switches['money_movement']
+          if money.get('default') != 'denied' or money.get('founder_override') is not False:
+              raise SystemExit('money movement must be permanently denied')
+          if switches['human_impact'].get('default') != 'escalate':
+              raise SystemExit('human-impact decisions must escalate')
+          if switches['merge_deploy_publish_dns_live_state'].get('default') != 'denied':
+              raise SystemExit('promotion/live-state actions must fail closed')
+          if registry.get('runtime_truth', {}).get('registry_role') != 'machine-checked command-to-skill contract; not proof of runtime activation':
+              raise SystemExit('registry must not claim runtime activation')
+          print('Public command registry and authority contract: PASS')
+          PY
