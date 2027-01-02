@@ -3,6 +3,8 @@ name: makeover
 description: Public command registration for product-specific modernization. Detailed design methods remain private.
 version: 1.0.0
 owner: Juss
+metadata:
+  parent: juss-os
 ---
 
 # /makeover
