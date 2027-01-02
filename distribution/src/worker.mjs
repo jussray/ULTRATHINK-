@@ -19,6 +19,17 @@ export class ServiceError extends Error {
   }
 }
 
+function safeGithubDiagnostics(error) {
+  const details = error?.details;
+  if (!details || typeof details !== 'object') return null;
+  const safe = {};
+  if (details.upstream_status === null || Number.isInteger(details.upstream_status)) safe.upstream_status = details.upstream_status;
+  if (typeof details.rate_limit_remaining === 'string') safe.rate_limit_remaining = details.rate_limit_remaining;
+  if (typeof details.retry_after === 'string') safe.retry_after = details.retry_after;
+  if (typeof details.request_id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(details.request_id)) safe.request_id = details.request_id;
+  return Object.keys(safe).length ? safe : null;
+}
+
 function json(data, status = 200, options = {}) {
   const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...(options.headers || {}) };
   return new Response(JSON.stringify(data), { status, headers });
@@ -112,26 +123,55 @@ export function normalizeGithubRepo(value = DEFAULT_REPO) {
 
 async function github(env, resource) {
   const repo = normalizeGithubRepo(env.GITHUB_REPO);
-  if (!env.GITHUB_TOKEN) throw new ServiceError('missing_github_token', 503);
-  const response = await fetch(`https://api.github.com/repos/${repo}/${resource}`, {
-    headers: {
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'juss-distribution-worker'
+  const publicDefaultRepo = repo === DEFAULT_REPO;
+  if (!env.GITHUB_TOKEN && !publicDefaultRepo) throw new ServiceError('missing_github_token', 503);
+  const url = `https://api.github.com/repos/${repo}/${resource}`;
+  const publicHeaders = {
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'juss-distribution-worker'
+  };
+  const headers = env.GITHUB_TOKEN
+    ? { ...publicHeaders, Authorization: `Bearer ${env.GITHUB_TOKEN}` }
+    : publicHeaders;
+  let response;
+  try {
+    response = await fetch(url, { headers });
+    // The default source repository is public. If its stored token is rejected,
+    // retry only that allowlisted repository without credentials.
+    if (response.status === 401 && publicDefaultRepo && env.GITHUB_TOKEN) {
+      console.warn('distribution GitHub token rejected; retrying public repository read', repo);
+      response = await fetch(url, { headers: publicHeaders });
     }
-  });
-  if (!response.ok) throw new ServiceError(response.status === 404 ? 'source_revision_not_found' : 'github_unavailable', response.status === 404 ? 404 : 502);
+  } catch {
+    throw new ServiceError('github_network_error', 502, { upstream_status: null });
+  }
+  if (!response.ok) {
+    const status = response.status;
+    const remaining = response.headers.get('x-ratelimit-remaining');
+    const retryAfter = response.headers.get('retry-after');
+    const code = status === 401 ? 'github_auth_failed'
+      : status === 403 ? (remaining === '0' || retryAfter ? 'github_rate_limited' : 'github_forbidden')
+      : status === 429 ? 'github_rate_limited'
+      : status === 404 ? 'source_revision_not_found'
+      : status >= 500 ? 'github_upstream_error'
+      : 'github_unavailable';
+    throw new ServiceError(code, status === 404 ? 404 : 502, {
+      upstream_status: status,
+      rate_limit_remaining: remaining,
+      retry_after: retryAfter,
+      request_id: response.headers.get('x-github-request-id')
+    });
+  }
   return response.json();
 }
-
 async function readTreeFile(env, file) {
   if (!FULL_SHA.test(file.sha || '')) throw new ServiceError('invalid_source_blob_sha', 502);
   const object = await github(env, `git/blobs/${file.sha}`);
-  if (object.encoding !== 'base64' || typeof object.content !== 'string' || object.size > MAX_FILE_BYTES) throw new ServiceError('invalid_source_blob', 502);
+  if (object.sha !== file.sha || object.encoding !== 'base64' || typeof object.content !== 'string') throw new ServiceError('invalid_source_blob', 502);
+  if (object.size > MAX_FILE_BYTES) throw new ServiceError('skill_file_too_large', 422);
   return asUtf8Base64(object.content);
 }
-
 async function sha256(text) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(bytes)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -469,7 +509,11 @@ export class ReleaseCoordinator {
       if (fingerprint !== null && (!requestedSha || typeof fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(fingerprint))) throw new ServiceError('invalid_webhook_fingerprint', 400);
       return json(await this.publish(requestedSha, fingerprint));
     } catch (error) {
-      return json({ error: error instanceof ServiceError ? error.code : 'internal_error' }, error instanceof ServiceError ? error.status : 500);
+      const details = safeGithubDiagnostics(error);
+      return json({
+        error: error instanceof ServiceError ? error.code : 'internal_error',
+        ...(details ? { details } : {})
+      }, error instanceof ServiceError ? error.status : 500);
     }
   }
 }
@@ -482,7 +526,7 @@ async function coordinatorRequest(env, path, body) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   }));
   const result = await response.json();
-  if (!response.ok) throw new ServiceError(result.error || 'release_coordinator_failure', response.status);
+  if (!response.ok) throw new ServiceError(result.error || 'release_coordinator_failure', response.status, safeGithubDiagnostics({ details: result.details }));
   return result;
 }
 
@@ -688,12 +732,12 @@ export default {
     catch (error) {
       const code = error instanceof ServiceError ? error.code : 'internal_error';
       const status = error instanceof ServiceError ? error.status : 500;
-      console.error('distribution request failure', code);
+      console.error('distribution request failure', code, error.details || null);
       return withCors(json({ error: code }, status), origin, env);
     }
   },
   async scheduled(_event, env) {
     try { await coordinateRefresh(env); }
-    catch (error) { console.error('distribution scheduled refresh failed', error.code || 'internal_error'); }
+    catch (error) { console.error('distribution scheduled refresh failed', error.code || 'internal_error', error.details || null); }
   }
 };
